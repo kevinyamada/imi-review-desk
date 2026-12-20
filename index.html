@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Review desk · IMI Team 58</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./desk.mjs"></script>
+</head>
+<body>
+<header><div class="line"><b>IMI &nbsp; / &nbsp; Team 58</b><span>December 2026 release</span><button id="close" hidden>Close dataset</button></div></header>
+<main>
+<section id="intro">
+<div><h1>Review desk</h1>
+<p>Explore which cases rise to the top when you change the ranking method or the number of reviews.</p>
+<p>Choose the original <b>task2-data.zip</b> to open the dashboard. Keep the file zipped.</p>
+<a href="https://q.utoronto.ca/courses/474687/pages/data-files" target="_blank" rel="noopener noreferrer">Get the ZIP from Quercus ↗</a></div>
+<div id="drop">
+<svg class="icon" viewBox="0 0 120 96" aria-hidden="true">
+<path fill="#c7dcec" d="M9 21q0-7 7-7h36l10 10h41q7 0 7 7v49H9Z"/>
+<g transform="rotate(-9 61 45)"><rect x="28" y="6" width="65" height="73" rx="6" fill="#fff" stroke="#112f4a" stroke-width="3"/>
+<path d="M40 21h40M40 33h24" stroke="#112f4a" stroke-width="4" stroke-linecap="round"/>
+<path d="M40 45h32" stroke="#00715d" stroke-width="4" stroke-linecap="round"/></g>
+<path fill="#00715d" d="M3 46h42l9 9h63l-7 31q-1 5-7 5H17q-6 0-7-6Z"/>
+<path d="M48 72h23m-9-9 9 9-9 9" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>
+<h2>Drop the ZIP here</h2>
+<input type="file" id="file" accept=".zip,application/zip" hidden>
+<button id="choose" type="button">Choose ZIP file</button>
+<small id="status" role="status">Your file stays in this browser tab.</small>
+<noscript>Enable JavaScript in a current browser to open the dashboard.</noscript>
+</div>
+</section>
+<footer id="privacy"><b>For registered competitors.</b> Your browser reads the release locally. No files or results are sent to the site. If you are doing a blind review, complete your assessment before looking at rankings.</footer>
+<section id="dashboard" hidden>
+<h1 tabindex="-1" id="heading">Who gets a closer look?</h1>
+<p id="lead"></p>
+<div class="controls"><label>Review slots per group<select id="budget"><option>10</option><option selected>25</option><option>50</option></select></label>
+<label>Ranking<select id="mode"><option value="pattern">Original pattern score</option><option value="balanced">Compare ranks across patterns</option></select></label>
+<button id="next">Find a case outside both baselines</button></div>
+<div id="answer" aria-live="polite"></div>
+<div class="legend"><span><b class="key C">C</b>Cash in and EMT out</span><span><b class="key E">E</b>Two-way email money transfers</span><span><b class="key W">W</b>International wires</span><span>Select a slot to inspect its evidence.</span></div>
+<div id="panels"></div>
+<aside><h2>How dependent is this list on one choice?</h2><p id="scenario"></p>
+<p>Each pattern takes its weakest component percentile among peers. The second method ranks each pattern again within client type before comparing them. It was added after we saw the first results. Neither method has been validated by reviewers.</p>
+<details><summary>What the data can support</summary><p>The release includes 5,000 synthetic individuals and 5,000 synthetic businesses. We compare positive income or sales within doubling bands of at least 200 clients. Otherwise we use the full client type. We treat absent channels as zero recorded activity. The summary period is unconfirmed.</p>
+<p>These summaries do not show sequence, beneficiary identity, intent or a known outcome. A high rank raises a question. Check the profile, notes and underlying records before deciding. The scenario removes a rule from the original model, with the same clients and review budget.</p>
+<p>Sources include the FINTRAC <a href="https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng" rel="noreferrer">extortion bulletin</a> and <a href="https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng" rel="noreferrer">trade alert</a>. The screening rules are team hypotheses.</p></details></aside>
+<footer>Simulated data only. These figures do not reflect real customers, transactions or business activity. The display omits names and client IDs. All ranks are within client type. Values use the units of the released summaries.</footer></section></main></body></html>

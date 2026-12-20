@@ -1,0 +1,8 @@
+*
+!.gitignore
+!.nojekyll
+!index.html
+!release.mjs
+!desk.mjs
+!style.css
+!README.md
