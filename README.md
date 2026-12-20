@@ -1,7 +1,7 @@
 # IMI review desk
 
-Open [the viewer](https://kevinyamada.github.io/imi-review-desk/) in a current browser. Registered participants can select their original December task2-data.zip from Quercus. No extraction or installation is needed.
+Team members can use the full private link to view the December dashboard directly. The separate [file viewer](https://kevinyamada.github.io/imi-review-desk/) still supports the official ZIP for local reproduction.
 
-The static site contains viewer code and public references. It does not include the competition archive or precomputed case records. The browser checks the release fingerprint, reads the KYC and transaction summaries in memory and discards the view on reload. The application has no upload endpoint, analytics or saved session. GitHub Pages serves the static assets.
+The team page decrypts an encrypted snapshot of the display fields in the browser. Access follows possession of the full link. Keep it within the registered team. The repository does not include the key, raw files, names, identifiers or notes. No analytics or uploads are used.
 
 The rankings are exploratory review priorities. They cannot establish criminal activity or prediction accuracy. The team used AI assistance to implement and test the viewer.

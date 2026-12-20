@@ -6,3 +6,9 @@
 !desk.mjs
 !style.css
 !README.md
+!view.mjs
+!team/
+team/*
+!team/index.html
+!team/team.mjs
+!team/snapshot.mjs
