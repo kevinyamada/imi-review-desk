@@ -11,13 +11,13 @@ const patterns = {
   'Two-way EMT': {
     title: 'Email transfers both ways',
     fields: [['Received by email', 'emt_in'], ['Sent by email', 'emt_out'], ['Payments in', 'emt_in_n'], ['Payments out', 'emt_out_n']],
-    why: 'These could be shared expenses or customer payments.',
+    why: 'Shared bills or customer payments could explain this.',
     ask: 'Who sent and received the money, and why?'
   },
   'International wires': {
     title: 'International transfers both ways',
     fields: [['Received from abroad', 'wire_in'], ['Sent abroad', 'wire_out']],
-    why: 'The business could buy and sell goods abroad.',
+    why: 'The business may import and export goods.',
     ask: 'Do the invoices match the trading partners and dates?'
   }
 };
@@ -38,16 +38,15 @@ function caseText(row, method, n) {
   return checks.map(check => `<h3>${check.title}</h3>
     ${fields(check.fields.map(([label, key]) => [label, row[key]]))}
     <p>${check.why}</p><p class="check">${check.ask}</p>`).join('') +
-    `<details><summary>Where did the other lists rank this case?</summary>
-    <p>Ranks 1 to ${n} get a review in this group.</p>${fields(ranks)}
-    <small>Compared with a group of ${format(row.comparison_n)} clients.</small></details>`;
+    `<details><summary>Other rankings</summary>
+    <p>Top ${n} qualify.</p>${fields(ranks)}
+    <small>Comparison group · ${format(row.comparison_n)} clients</small></details>`;
 }
 
 export function display(result) {
   const rows = result.rows;
   let current = 0;
   el('pooled').innerHTML = strip(result.businessCount, 50, ['businesses', 'people']);
-  el('lead').textContent = `Businesses take ${result.businessCount} of the first 50 places.`;
   function draw() {
     const n = Number(el('budget').value);
     const method = el('mode').value;
@@ -62,8 +61,7 @@ export function display(result) {
     const original = rows.filter(r => +r.pattern_rank <= n);
     el('split').innerHTML = strip(n, total, ['businesses', 'people']);
     el('answer').innerHTML = `<div class="number">${count}<span> / ${total}</span></div>
-      <div><h2>Only the pattern check picked these cases</h2>
-      <p>They fell outside both lists based on money received or number of payments. We still need reviewers to judge whether the extra checks are worthwhile.</p></div>`;
+      <h2>Cases outside both the amount and payment count lists</h2>`;
     el('legend').innerHTML = '<span><i class="only"></i>Pattern only</span><span><i class="shared"></i>Also on another list</span>';
     el('panels').innerHTML = lists.map((list,g) => `<article class="box"><div class="between">
       <h2>${g ? 'Small businesses' : 'People'}</h2><small>${list.filter(unique).length} of ${n} pattern only</small></div>
@@ -98,7 +96,7 @@ export function display(result) {
       ['Ignore income and sales ranges', original.filter(r => +r.broad_rank > n).length],
       ['Rank each pattern first', total - overlap]
     ];
-    el('scenario').innerHTML = '<p>Cases replaced out of ' + total + ' when we change one part of the original method.</p>' +
+    el('scenario').innerHTML = '<p>Cases replaced out of ' + total + '</p>' +
       changes.map(([label,value]) => `<div class="measure"><span>${label}</span><progress max="${total}" value="${value}" aria-label="${label}"></progress><b>${value}</b></div>`).join('');
   }
   el('budget').onchange = draw;

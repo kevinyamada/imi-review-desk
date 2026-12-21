@@ -42,7 +42,6 @@ progress::-webkit-progress-value{background:var(--fill);border-radius:4px}
 progress::-moz-progress-bar{background:var(--fill)}
 .chosen progress{--fill:var(--green)}
 progress.outgoing,.chosen progress.outgoing{--fill:#b36a10}
-.lesson{margin-top:16px;padding:19px 22px;background:var(--ink);border-radius:12px;color:white;font-size:18px}
 footer,small{font-size:14px;color:var(--muted)}
 footer{padding:22px 0}
 .story,#panels{display:grid;grid-template-columns:1fr 1fr;gap:24px}
@@ -95,6 +94,5 @@ summary{cursor:pointer;font-weight:650}
   .slots button{min-height:39px}
   .controls label,.controls select{width:100%}
   #legend{min-width:0}
-  .lesson{padding:15px;font-size:16px}
   .between{gap:6px}
 }

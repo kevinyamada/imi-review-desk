@@ -7,7 +7,7 @@ async function openZip(file) {
   busy=true;
   el('choose').disabled=true;
   el('status').className='';
-  el('status').textContent='Checking the file and building the review lists…';
+  el('status').textContent='Loading…';
   try {
     if (!window.DecompressionStream || !crypto.subtle) throw Error('Use a current Chrome, Edge, Safari or Firefox browser over HTTPS.');
     if (file.size>6000000 || !file.name.toLowerCase().endsWith('.zip')) throw Error('Choose the original task2-data.zip from Quercus.');
@@ -39,9 +39,9 @@ for(const name of ['dragover','drop','dragleave']) {
 
 const shops = ['Bakery', 'Florist', 'Café'];
 const rules = [
-  {amounts:[9000,6000,4500], unit:'Money received', why:'The bakery took in the most money. A busy week could explain it.'},
-  {amounts:[30,90,40], unit:'Payments received', why:'The florist received the most payments. Many small orders add up.'},
-  {amounts:[500,200,3000], sent:[150,400,2600], unit:'Cash received', why:'The café took in the most cash and sent the most by email. A supplier bill could explain both. What does the invoice say?'}
+  {amounts:[9000,6000,4500], unit:'Money received'},
+  {amounts:[30,90,40], unit:'Payments received'},
+  {amounts:[500,200,3000], sent:[150,400,2600], unit:'Cash received'}
 ];
 
 function example(index) {
@@ -56,7 +56,6 @@ function example(index) {
     return `<div class="shop ${chosen ? 'chosen' : ''}"><div><strong>${name}</strong>${chosen ? '<small>First to review</small>' : ''}</div>
       <div>${bar(rule.unit, rule.amounts[i], 'incoming')}${rule.sent ? bar('Sent by email', rule.sent[i], 'outgoing') : ''}</div></div>`;
   }).join('');
-  el('lesson').textContent = rule.why;
   el('rules').querySelectorAll('button').forEach((button, i) => button.setAttribute('aria-pressed', i === index));
 }
 el('rules').querySelectorAll('button').forEach((button, i) => button.onclick = () => example(i));

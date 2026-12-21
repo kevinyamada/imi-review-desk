@@ -6,7 +6,7 @@ const message = document.getElementById('message');
 async function openTeam() {
   const key = location.hash.slice(1);
   if (!key) {
-    message.textContent = 'Use the full private link from your teammate to open this dashboard.';
+    message.textContent = 'Use the full private link from your teammate.';
     return;
   }
   try {
@@ -16,7 +16,7 @@ async function openTeam() {
     copy.hidden = false;
   } catch {
     document.getElementById('gate').hidden = false;
-    message.textContent = 'This team link is incomplete or outdated. Ask your teammate for the full link, including everything after #.';
+    message.textContent = 'Invalid team link. Include everything after #.';
   }
 }
 copy.onclick = async () => {
