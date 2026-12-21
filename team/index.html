@@ -11,7 +11,7 @@
 <script type="module" src="./team.mjs"></script>
 </head>
 <body>
-<header><div class="line"><b>IMI &nbsp; / &nbsp; Team 58</b><span>December 2026 release</span>
+<header><div class="line"><b>Team 58</b><span>Review desk</span>
 <button id="copy" hidden>Copy team link</button></div></header>
 <main>
 <section id="gate" aria-live="polite">
@@ -20,17 +20,22 @@
 <noscript>Enable JavaScript to open the dashboard.</noscript>
 </section>
 <section id="dashboard" hidden>
-<h1 tabindex="-1" id="heading">Who gets a closer look?</h1>
-<p id="lead"></p>
-<div class="controls"><label>Review slots per group<select id="budget"><option>10</option><option selected>25</option><option>50</option></select></label>
-<label>Ranking<select id="mode"><option value="pattern">Original pattern score</option><option value="balanced">Compare ranks across patterns</option></select></label>
-<button id="next">Find a case outside both baselines</button></div>
-<div id="answer" aria-live="polite"></div>
-<div class="legend"><span><b class="key C">C</b>Cash in and EMT out</span><span><b class="key E">E</b>Two-way email money transfers</span><span><b class="key W">W</b>International wires</span><span>Select a slot to inspect its evidence.</span></div>
+<div class="eyebrow">December 2026 · Simulated data</div>
+<h1 id="heading" tabindex="-1">Who gets a closer look?</h1>
+<div class="story box">
+<section><h2>Start with the most money in</h2><div id="pooled"></div><p id="lead"></p></section>
+<section><h2>Give each group half the reviews</h2><div id="split"></div><p>Now compare people with people and businesses with businesses.</p></section>
+</div>
+<div class="controls"><label>Total reviews<select id="budget"><option value="10">20</option><option value="25" selected>50</option><option value="50">100</option></select></label>
+<label>How to compare<select id="mode"><option value="pattern">Compare similar clients</option><option value="balanced">Rank each pattern first</option></select></label></div>
+<div class="box result"><div id="answer" aria-live="polite"></div><div id="legend"></div></div>
+<div class="explore"><h2>Choose a case</h2><button id="next">Next case unique to this list →</button></div>
 <div id="panels"></div>
-<aside><h2>How dependent is this list on one choice?</h2><p id="scenario"></p>
-<p>Each pattern takes its weakest component percentile among peers. The second method ranks each pattern again within client type before comparing them. It was added after we saw the first results. Neither method has been validated by reviewers.</p>
-<details><summary>What the data can support</summary><p>The release includes 5,000 synthetic individuals and 5,000 synthetic businesses. We compare positive income or sales within doubling bands of at least 200 clients. Otherwise we use the full client type. We treat absent channels as zero recorded activity. The summary period is unconfirmed.</p>
-<p>These summaries do not show sequence, beneficiary identity, intent or a known outcome. A high rank raises a question. Check the profile, notes and underlying records before deciding. The scenario removes a rule from the original model, with the same clients and review budget.</p>
-<p>Sources include the FINTRAC <a href="https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng" rel="noreferrer">extortion bulletin</a> and <a href="https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng" rel="noreferrer">trade alert</a>. The screening rules are team hypotheses.</p></details></aside>
-<footer>Simulated data only. These figures do not reflect real customers, transactions or business activity. The display omits names and client IDs. All ranks are within client type. Values use the units of the released summaries.</footer></section></main></body></html>
+<details class="box" open><summary>What changes the list?</summary><div id="scenario"></div></details>
+<details class="box"><summary>How the comparison works</summary>
+<p>We have 5,000 people and 5,000 small businesses. The first chart always shows the 50 highest incoming totals across everyone. Below it, each list has the same number of places per group.</p>
+<p>We compare cash deposits with outgoing email transfers, email transfers in both directions, and international transfers in both directions for businesses. For email transfers in both directions, we also compare payment counts. Each pattern uses its lowest ranking measure. The strongest pattern decides the case rank.</p>
+<p>Where possible, we compare clients in the same income or sales range. Each range doubles in size and needs at least 200 clients. Otherwise we use the whole group. The second method ranks each pattern within the group before picking the strongest. We added it after seeing how often cash decided the first list.</p>
+<p>Missing payment categories count as zero recorded activity. Amounts use the original units. We lack confirmed dates, recipients and outcomes. A case can have an ordinary explanation. Different lists alone cannot tell us which one works better.</p>
+<p>Our questions draw on FINTRAC’s <a href="https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng" rel="noreferrer">extortion bulletin</a> and <a href="https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng" rel="noreferrer">trade alert</a>. The team designed the rules.</p></details>
+<footer>These data are simulated and do not reflect real customers, transactions or business activity.</footer></section></main></body></html>
