@@ -12,3 +12,7 @@ team/*
 !team/index.html
 !team/team.mjs
 !team/snapshot.mjs
+!example.mjs
+!tools/
+tools/*
+!tools/*.mjs

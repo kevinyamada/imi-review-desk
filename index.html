@@ -5,51 +5,54 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Review desk · IMI Team 58</title>
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./desk.mjs"></script>
 </head>
 <body>
-<header><div class="line"><b>Team 58</b><span>Review desk</span><button id="close" hidden>Close dataset</button></div></header>
+<a class="skip" href="#cases">Skip to the picks</a>
+<header><div class="line"><b>Team 58</b><span>Review desk</span>
+<span class="badge" id="badge"></span>
+<button id="copy" type="button" hidden>Copy team link</button></div></header>
 <main>
-<section id="intro">
-<div class="welcome">
-<div><div class="eyebrow">Fictional example</div>
-<h1>Which shop would you check first?</h1></div>
-<div class="box upload" id="drop">
-<input type="file" id="file" accept=".zip,application/zip" hidden>
-<button class="primary" id="choose" type="button">Open task2-data.zip</button>
-<small id="status" role="status">Drop ZIP here · Processed locally</small>
-<a href="https://q.utoronto.ca/courses/474687/pages/data-files" target="_blank" rel="noopener noreferrer">Download from Quercus ↗</a>
-</div></div>
-<div class="box example">
-<div class="seg" id="rules" aria-label="Choose a rule" role="group">
-<button aria-pressed="true">Most money in</button><button aria-pressed="false">Most payments in</button><button aria-pressed="false">Cash and transfers</button>
-</div>
-<div id="shops" aria-live="polite"></div>
-</div>
-<noscript>Enable JavaScript to compare the shops or open a file.</noscript>
-</section>
-<footer id="privacy">Competition file for registered participants only. Complete blind reviews before opening it.</footer>
+<p id="notice" role="alert" hidden></p>
+<noscript><p>Enable JavaScript to open the dashboard.</p></noscript>
 <section id="dashboard" hidden>
-<div class="eyebrow">December 2026 · Simulated data</div>
-<h1 id="heading" tabindex="-1">Who gets a closer look?</h1>
-<div class="story box">
-<section><h2>Top 50 by money received</h2><div id="pooled"></div></section>
-<section><h2>Equal split by client type</h2><div id="split"></div></section>
+<h1 id="heading" tabindex="-1">Which clients should a bank check first?</h1>
+<p class="lead">Not the biggest accounts. The ones that move money in unusual ways.</p>
+<div class="controls">
+<fieldset id="budget"><legend>Checks</legend>
+<label><input type="radio" name="budget" value="10"><span>20</span></label>
+<label><input type="radio" name="budget" value="25" checked><span>50</span></label>
+<label><input type="radio" name="budget" value="50"><span>100</span></label>
+</fieldset>
 </div>
-<div class="controls"><label>Total reviews<select id="budget"><option value="10">20</option><option value="25" selected>50</option><option value="50">100</option></select></label>
-<label>Method<select id="mode"><option value="pattern">Compare similar clients</option><option value="balanced">Rank each pattern first</option></select></label></div>
-<div class="box result"><div id="answer" aria-live="polite"></div><div id="legend"></div></div>
-<div class="explore"><h2>Cases</h2><button id="next">Next unique case →</button></div>
+<div class="pair" id="evidence">
+<section class="box" id="proof" hidden aria-live="polite"><h2 id="proofhead"></h2><div id="followup"></div></section>
+<section class="box" id="test" hidden aria-live="polite"><h2 id="testhead"></h2><div id="caught"></div></section>
+</div>
+<section class="box"><h2>Why they were picked</h2><div id="mix"></div></section>
+<div class="between" id="cases"><h2>The picks</h2><button id="next" type="button">Next →</button></div>
 <div id="panels"></div>
-<details class="box" open><summary>Changes to the original list</summary><div id="scenario"></div></details>
-<details class="box"><summary>Method and sources</summary>
-<p>5,000 people and 5,000 businesses. Each method gets the same number of reviews per group.</p>
-<p>We compare clients in similar income or sales ranges. Each range doubles in size. With fewer than 200 peers or no positive income or sales figure, we use the entire client type.</p>
-<p>Each pattern takes the lowest rank among its measures. Email transfers in both directions use amounts and counts. International transfers apply only to businesses. The strongest pattern sets the client’s rank.</p>
-<p>The second method ranks each pattern within the group first. We added it after cash dominated the original list.</p>
-<p>Missing categories count as zero recorded activity. Dates, recipients and outcomes are unconfirmed. Rankings measure review priority. Accuracy is unknown.</p>
-<p>Team rules informed by FINTRAC’s <a href="https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng" rel="noreferrer">extortion bulletin</a> and <a href="https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng" rel="noreferrer">trade alert</a>.</p></details>
-<footer>These data are simulated and do not reflect real customers, transactions or business activity.</footer></section></main></body></html>
+<details class="box"><summary>All picks as a table</summary><div class="scroll" tabindex="0" role="region" aria-label="All picks"><table id="table"></table></div></details>
+<details class="box" id="how"><summary>How it works</summary>
+<ul class="plain">
+<li>Each client is compared with similar clients: same type, similar income or sales.</li>
+<li>The four patterns come from FINTRAC’s <a href="https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng" rel="noreferrer">2026 bulletin on extortion</a> and <a href="https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng" rel="noreferrer">2018 alert on trade and money services businesses</a>.</li>
+<li>Staff calls come from the bank’s branch notes, which the list never reads. Only calls about payments count.</li>
+<li>A fake case adds one pattern to an ordinary account, sized at a quarter of its income or sales.</li>
+<li>A pick is a reason to look, not proof. The data hold no outcomes, so accuracy cannot be measured.</li>
+</ul>
+<div id="more" hidden><h3>Fake cases caught, by size</h3><div id="planted"></div></div>
+<div id="others" hidden><h3>Staff calls, other lists</h3><div id="morecalls"></div></div>
+<h3 id="shift"></h3><div id="scenario"></div>
+<h3>Versions</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Versions"><table class="versions">
+<thead><tr><th scope="col">Version</th><th scope="col">Change</th><th scope="col">Why</th></tr></thead>
+<tbody>
+<tr><th scope="row">December 20</th><td>Three patterns: cash in with email transfers out, email transfers both ways, international transfers both ways.</td><td>First list.</td></tr>
+<tr><th scope="row">December 22</th><td>Fourth pattern: large cash withdrawals. Small groups of similar clients joined with their neighbours.</td><td>Staff calls showed the first list missed the largest cash withdrawers. This pattern came after we saw the calls, so the calls are an independent check only for the first list.</td></tr>
+</tbody></table></div></details>
+<footer id="foot"></footer></section></main></body></html>

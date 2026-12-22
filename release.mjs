@@ -1,4 +1,4 @@
-// The viewer accepts only the unmodified December archive. No file leaves this browser.
+// Reads the December archive and ranks every client. Runs locally (Node tools); nothing is uploaded.
 const release = '5ebb4bbd18574728573537fff938b9f3a71dde500a00244fb04300d46c75654c';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -8,8 +8,8 @@ async function digest(bytes) {
   return Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, '0')).join('');
 }
 
-async function readArchive(buffer) {
-  if (await digest(buffer) !== release) {
+async function readArchive(buffer, verify) {
+  if (verify && await digest(buffer) !== release) {
     throw Error('This file does not match the December release. Choose the original task2-data.zip from Quercus, without extracting or repacking it.');
   }
   const view = new DataView(buffer);
@@ -51,7 +51,7 @@ function* records(text) {
   }
 }
 
-const fields = ['cash_in','emt_in','emt_out','emt_in_n','emt_out_n','wire_in','wire_out'];
+const fields = ['cash_in','emt_in','emt_out','emt_in_n','emt_out_n','wire_in','wire_out','cash_out','cash_out_share'];
 const number = s => Number(s.replaceAll(',', ''));
 function totals(text) {
   const out = Object.fromEntries(fields.map(k => [k, 0]));
@@ -68,7 +68,7 @@ function totals(text) {
     const incoming = match[1] === 'C', amount = number(match[2]), n = number(match[3]);
     if (incoming) { cents += Math.round(amount * 100); count += n; }
     const direction = incoming ? 'in' : 'out';
-    if (channel === 'cash' && incoming) out.cash_in += amount;
+    if (channel === 'cash') out[incoming ? 'cash_in' : 'cash_out'] += amount;
     if (channel === 'emt') {
       out['emt_'+direction] += amount;
       out['emt_'+direction+'_n'] += n;
@@ -88,24 +88,53 @@ function percentile(group, key, dest) {
   });
 }
 
+function median(group, key) {
+  const v = group.map(r => r[key]).sort((a,b) => a-b), m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m-1] + v[m]) / 2;
+}
+
 function assignScores(group) {
   for (const f of fields) percentile(group, f, 'p_'+f);
+  const typical = Object.fromEntries(fields.map(f => [f, median(group, f)]));
   for (const r of group) {
+    for (const f of fields) r['med_'+f] = typical[f];
     r.comparison_n = group.length;
     r.cash = Math.min(r.p_cash_in, r.p_emt_out);
     r.emt = Math.min(r.p_emt_in, r.p_emt_out, r.p_emt_in_n, r.p_emt_out_n);
     r.wire = r.kind === 'Business' ? Math.min(r.p_wire_in, r.p_wire_out) : 0;
-    r.pattern = Math.max(r.cash, r.emt, r.wire);
+    r.out = Math.min(r.p_cash_out, r.p_cash_out_share);
+    r.pattern = Math.max(r.cash, r.emt, r.wire, r.out);
   }
 }
 
-const labels = ['Cash and EMT','Two-way EMT','International wires'];
+// Similar clients: income or sales ranges that double in size, with neighbouring ranges joined
+// until each group holds at least 200 clients. Clients with no stated figure are not in a group.
+export function peerGroups(group) {
+  const bands = new Map();
+  for (const row of group) {
+    if (!(row.profile > 0)) continue;
+    const band = Math.floor(Math.log2(row.profile));
+    if (!bands.has(band)) bands.set(band, []);
+    bands.get(band).push(row);
+  }
+  const blocks = [];
+  let current = [];
+  for (const band of [...bands.keys()].sort((a,b) => a-b)) {
+    current.push(...bands.get(band));
+    if (current.length >= 200) { blocks.push(current); current = []; }
+  }
+  if (current.length) blocks.length ? blocks.at(-1).push(...current) : blocks.push(current);
+  return blocks.filter(block => block.length >= 200);
+}
+
+const labels = ['Cash and EMT','Two-way EMT','International wires','Cash withdrawn'];
 function reason(scores) {
   const best = Math.max(...scores);
   return best ? labels.filter((_,i) => scores[i] === best).join(' / ') : 'No covered combination';
 }
 
-function rankGroup(group) {
+export function rankGroup(group) {
+  for (const r of group) r.cash_out_share = r.credits > 0 ? r.cash_out / r.credits : 0;
   assignScores(group);
   const bands = new Map();
   for (const row of group) {
@@ -116,25 +145,35 @@ function rankGroup(group) {
       bands.get(band).push(row);
     }
   }
+  // The December 20 version, kept so that every change to the list can be counted: three patterns,
+  // and a range with fewer than 200 clients compared with the whole client type.
   for (const band of bands.values()) if (band.length >= 200) assignScores(band);
-  for (const channel of ['cash','emt','wire']) percentile(group, channel, 'b_'+channel);
+  for (const r of group) r.v1 = Math.max(r.cash, r.emt, r.wire);
+  // The current version: four patterns, small ranges joined with their neighbours.
+  for (const block of peerGroups(group)) assignScores(block);
+  for (const channel of ['cash','emt','wire','out']) percentile(group, channel, 'b_'+channel);
   for (const r of group) {
-    r.rule = reason([r.cash,r.emt,r.wire]);
-    r.balanced_rule = reason([r.b_cash,r.b_emt,r.b_wire]);
-    r.balanced = Math.max(r.b_cash,r.b_emt,r.b_wire);
-    r.no_cash = Math.max(r.emt,r.wire);
-    r.no_wires = Math.max(r.cash,r.emt);
+    r.rule = reason([r.cash,r.emt,r.wire,r.out]);
+    r.balanced_rule = reason([r.b_cash,r.b_emt,r.b_wire,r.b_out]);
+    r.balanced = Math.max(r.b_cash,r.b_emt,r.b_wire,r.b_out);
+    r.no_cash = Math.max(r.emt,r.wire,r.out);
+    r.no_wires = Math.max(r.cash,r.emt,r.out);
+    r.no_out = Math.max(r.cash,r.emt,r.wire);
   }
   const ranks = {value:'credits',count:'credit_count',pattern:'pattern',balanced:'balanced',
-                 broad:'broad',no_cash:'no_cash',no_wires:'no_wires'};
+                 broad:'broad',no_cash:'no_cash',no_wires:'no_wires',no_out:'no_out',v1:'v1'};
   for (const [name,key] of Object.entries(ranks)) {
     const order = [...group].sort((a,b) => b[key]-a[key] || (a.tie < b.tie ? -1 : 1));
     order.forEach((r,i) => r[name+'_rank'] = i+1);
   }
 }
 
-export async function loadRelease(buffer) {
-  const files = await readArchive(buffer);
+export const kinds = ['Individual','Business'];
+export const measures = fields;
+
+// Every client in the archive, keyed by id, with channel totals and a stable tie-break.
+export async function readClients(buffer, {verify = true} = {}) {
+  const files = await readArchive(buffer, verify);
   const clients = new Map();
   for (const [kind,file,key] of [['Individual','kyc_individual.csv','annual_income_cad'],
                                  ['Business','kyc_smallbusiness.csv','annual_sales_cad']]) {
@@ -149,18 +188,31 @@ export async function loadRelease(buffer) {
       clients.get(id).tie = await digest(encoder.encode('IMI-2026-12-20/'+id));
     }));
   }
-  const rows = [...clients.values()];
-  for (const kind of ['Individual','Business']) {
+  return clients;
+}
+
+export function rankAll(rows) {
+  for (const kind of kinds) {
     const group = rows.filter(r => r.kind === kind);
     if (group.length !== 5000 || group.some(r => !Number.isFinite(r.credits))) {
       throw Error('Could not reconstruct the full release. Try the original ZIP again.');
     }
     rankGroup(group);
   }
+  return rows;
+}
+
+// Display fields only: no ids, names or notes leave this function.
+export function snapshot(rows) {
   const pooled = [...rows].sort((a,b) => b.credits-a.credits).slice(0,50);
   const businessCount = pooled.filter(r => r.kind === 'Business').length;
-  const keep = [...fields, 'kind','credits','credit_count','comparison_n','rule','balanced_rule',
-                'value_rank','count_rank','pattern_rank','balanced_rank','broad_rank','no_cash_rank','no_wires_rank'];
+  const keep = [...fields, ...fields.map(f => 'p_'+f), ...fields.map(f => 'med_'+f),
+                'kind','credits','credit_count','comparison_n','rule','balanced_rule',
+                'value_rank','count_rank','pattern_rank','balanced_rank','broad_rank','no_cash_rank','no_wires_rank','no_out_rank','v1_rank'];
   const selected = rows.filter(r => Math.min(r.pattern_rank,r.balanced_rank) <= 50);
-  return {businessCount, rows:selected.map(r => Object.fromEntries(keep.map(k => [k,r[k]])))};
+  return {version:3, businessCount, rows:selected.map(r => Object.fromEntries(keep.map(k => [k,r[k]])))};
+}
+
+export async function loadRelease(buffer, options) {
+  return snapshot(rankAll([...(await readClients(buffer, options)).values()]));
 }

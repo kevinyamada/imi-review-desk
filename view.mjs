@@ -1,108 +1,298 @@
 const el = id => document.getElementById(id);
-const format = value => Number(value).toLocaleString('en-CA');
-const groups = ['Individual', 'Business'];
+const number = new Intl.NumberFormat('en-CA', {maximumFractionDigits: 0});
+const count = value => number.format(value);
+const money = value => '$' + number.format(value);
+const whole = share => Math.round(share * 100) + '%';
+const percent = share => String(Math.floor(share * 1000) / 10) + '%';   // rounds down, so never a false 100%
+
+// Small DOM builder. Widths are set through the style object because the page's
+// content security policy does not allow style attributes in markup.
+function h(tag, props, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value == null || value === false) continue;
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else if (key === 'css') for (const [name, x] of Object.entries(value)) node.style.setProperty(name, x);
+    else if (key.startsWith('on')) node[key] = value;
+    else node.setAttribute(key, value === true ? '' : value);
+  }
+  node.append(...children.flat(Infinity).filter(child => child != null && child !== false));
+  return node;
+}
+
+function svg(tag, props, ...children) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(props || {})) if (value != null) node.setAttribute(key, value);
+  node.append(...children.flat(Infinity).filter(child => child != null && child !== false));
+  return node;
+}
+
+const bulletin = ['FINTRAC special bulletin on extortion, 2026', 'https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng'];
+const alert = ['FINTRAC operational alert on trade, 2018', 'https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng'];
 const patterns = {
   'Cash and EMT': {
-    title: 'Cash in and email transfers out',
-    fields: [['Cash received', 'cash_in'], ['Sent by email', 'emt_out']],
+    slot: 'p1', title: 'Cash in, email transfers out',
+    fields: [['Cash received', 'cash_in', money], ['Sent by email transfer', 'emt_out', money]],
     why: 'Cash sales could cover ordinary bills.',
-    ask: 'Do the dates and recipients match the bills?'
+    ask: 'Do the dates and recipients match the bills?',
+    source: bulletin
   },
   'Two-way EMT': {
-    title: 'Email transfers both ways',
-    fields: [['Received by email', 'emt_in'], ['Sent by email', 'emt_out'], ['Payments in', 'emt_in_n'], ['Payments out', 'emt_out_n']],
+    slot: 'p2', title: 'Email transfers in and out',
+    fields: [['Received by email transfer', 'emt_in', money], ['Sent by email transfer', 'emt_out', money],
+             ['Transfers received', 'emt_in_n', count], ['Transfers sent', 'emt_out_n', count]],
     why: 'Shared bills or customer payments could explain this.',
-    ask: 'Who sent and received the money, and why?'
+    ask: 'Who sent and received the money, and why?',
+    source: bulletin
   },
   'International wires': {
-    title: 'International transfers both ways',
-    fields: [['Received from abroad', 'wire_in'], ['Sent abroad', 'wire_out']],
+    slot: 'p3', title: 'International transfers in and out',
+    fields: [['Received from abroad', 'wire_in', money], ['Sent abroad', 'wire_out', money]],
     why: 'The business may import and export goods.',
-    ask: 'Do the invoices match the trading partners and dates?'
+    ask: 'Do the invoices match the trading partners and dates?',
+    source: alert
+  },
+  'Cash withdrawn': {
+    slot: 'p4', title: 'Large cash withdrawals',
+    fields: [['Cash withdrawn', 'cash_out', money], ['Share of money received', 'cash_out_share', whole]],
+    why: 'Wages, tips or a large purchase could be paid in cash.',
+    ask: 'What was the cash for, and did anyone press the client to withdraw it?',
+    source: bulletin
   }
 };
+const several = {slot: 'p5', title: 'More than one pattern'};
+const kinds = [
+  {key: 'Individual', one: 'Person', many: 'People', peers: 'people with similar income', all: 'all 5,000 people'},
+  {key: 'Business', one: 'Business', many: 'Small businesses', peers: 'businesses with similar sales', all: 'all 5,000 businesses'}
+];
 
-function strip(first, total, labels) {
-  return `<div class="strip" aria-hidden="true">${Array.from({length:total}, (_, i) =>
-    `<i class="${i < first ? 'blue' : 'mint'}"></i>`).join('')}</div>
-    <div class="keys"><span><i class="blue"></i>${first} ${labels[0]}</span>
-    <span><i class="mint"></i>${total-first} ${labels[1]}</span></div>`;
+// One whole split into labelled parts. Each part prints its number when it has room.
+function bar(parts, total) {
+  const shown = parts.filter(part => part.value > 0);
+  return h('div', {class: 'bar', role: 'img', 'aria-label': shown.map(p => `${p.label}: ${p.value}`).join(', ')},
+    shown.map(part => h('i', {class: part.slot, css: {'flex-grow': part.value}, title: `${part.label}: ${part.value}`},
+      part.value / total >= 0.06 ? String(part.value) : '')));
+}
+const key = parts => h('div', {class: 'keys'},
+  parts.map(part => h('span', null, h('i', {class: part.slot}), `${part.label} · ${part.value}`)));
+
+// Planted-case test: share of test cases each list reaches, by size of the planted activity.
+const marks = {
+  ours: (x, y) => svg('circle', {cx: x, cy: y, r: 5}),
+  value: (x, y) => svg('rect', {x: x - 4.5, y: y - 4.5, width: 9, height: 9}),
+  count: (x, y) => svg('path', {d: `M${x} ${y - 6}L${x + 6} ${y + 4.5}H${x - 6}Z`})
+};
+function lineChart(box, checks, n, method) {
+  const series = [['ours', 'Our picks', checks.found[n][method]],
+                  ['value', 'Biggest accounts', checks.found[n].value],
+                  ['count', 'Busiest accounts', checks.found[n].count]];
+  const share = (found, i) => found[i] / checks.planted[i];
+  const width = Math.max(box.clientWidth, 280), height = 266, left = 46, right = 44, top = 30, bottom = 58;
+  const x = i => left + i * (width - left - right) / (checks.doses.length - 1);
+  const y = v => top + (1 - v) * (height - top - bottom);
+  const label = dose => dose * 100 + '%';
+  const chart = svg('svg', {width, height, viewBox: `0 0 ${width} ${height}`, role: 'img',
+    'aria-label': series.map(([, name, found]) => `${name}: ` + checks.doses.map((d, i) => `${Math.round(share(found, i) * 100)}% at ${label(d)}`).join(', ')).join('. ')},
+    [0, 0.5, 1].map(v => [svg('line', {class: 'grid', x1: left, x2: width - right, y1: y(v), y2: y(v)}),
+      svg('text', {class: 'axis', x: left - 8, y: y(v) + 5, 'text-anchor': 'end'}, v * 100 + '%')]),
+    checks.doses.map((d, i) => svg('text', {class: 'axis', x: x(i), y: height - bottom + 22, 'text-anchor': 'middle'}, label(d))),
+    svg('text', {class: 'axis', x: (left + width - right) / 2, y: height - 8, 'text-anchor': 'middle'},
+      width < 480 ? 'Size, share of income or sales' : 'Size of the fake case, as a share of the client’s income or sales'),
+    [...series].reverse().map(([id, name, found]) => svg('g', {class: 'series ' + id},
+      svg('polyline', {points: found.map((_, i) => `${x(i)},${y(share(found, i))}`).join(' ')}),
+      found.map((count, i) => { const mark = marks[id](x(i), y(share(found, i)));
+        mark.append(svg('title', null, `${name}: ${count} of ${checks.planted[i]} found at ${label(checks.doses[i])}`)); return mark; }))),
+    (() => { const found = series[0][2], last = found.length - 1;
+      return svg('text', {class: 'end', x: x(last), y: y(share(found, last)) - 12, 'text-anchor': 'middle'}, Math.round(share(found, last) * 100) + '%'); })());
+  const legend = h('div', {class: 'keys'}, series.map(([id, name]) => {
+    const icon = svg('svg', {width: 16, height: 16, viewBox: '0 0 16 16', class: 'series ' + id, 'aria-hidden': 'true'}, marks[id](8, 8));
+    return h('span', null, icon, name);
+  }));
+  box.replaceChildren(legend, chart);
 }
 
-function caseText(row, method, n) {
-  const reason = method === 'pattern' ? row.rule : row.balanced_rule;
-  const checks = reason.split(' / ').map(key => patterns[key]).filter(Boolean);
-  const ranks = [['By money received', row.value_rank], ['By payment count', row.count_rank]];
-  const fields = items => '<dl>' + items.map(([label, value]) =>
-    `<dt>${label}</dt><dd>${format(value)}</dd>`).join('') + '</dl>';
-  return checks.map(check => `<h3>${check.title}</h3>
-    ${fields(check.fields.map(([label, key]) => [label, row[key]]))}
-    <p>${check.why}</p><p class="check">${check.ask}</p>`).join('') +
-    `<details><summary>Other rankings</summary>
-    <p>Top ${n} qualify.</p>${fields(ranks)}
-    <small>Comparison group · ${format(row.comparison_n)} clients</small></details>`;
-}
+export function display(data, source) {
+  const rows = data.rows;
+  const detailed = rows.length > 0 && 'med_cash_in' in rows[0];
+  const state = {n: 25, method: 'pattern', filter: null, chosen: [0, 0]};
+  const calls = data.checks?.followup;
 
-export function display(result) {
-  const rows = result.rows;
-  let current = 0;
-  el('pooled').innerHTML = strip(result.businessCount, 50, ['businesses', 'people']);
-  function draw() {
-    const n = Number(el('budget').value);
-    const method = el('mode').value;
-    const total = n * 2;
-    const rank = method + '_rank';
-    const lists = groups.map(kind => rows.filter(r => r.kind === kind && +r[rank] <= n)
-      .sort((a,b) => a[rank] - b[rank]));
-    const selected = lists.flat();
-    const unique = r => +r.value_rank > n && +r.count_rank > n;
-    const count = selected.filter(unique).length;
-    const overlap = selected.filter(r => +r.pattern_rank <= n && +r.balanced_rank <= n).length;
-    const original = rows.filter(r => +r.pattern_rank <= n);
-    el('split').innerHTML = strip(n, total, ['businesses', 'people']);
-    el('answer').innerHTML = `<div class="number">${count}<span> / ${total}</span></div>
-      <h2>Cases outside both the amount and payment count lists</h2>`;
-    el('legend').innerHTML = '<span><i class="only"></i>Pattern only</span><span><i class="shared"></i>Also on another list</span>';
-    el('panels').innerHTML = lists.map((list,g) => `<article class="box"><div class="between">
-      <h2>${g ? 'Small businesses' : 'People'}</h2><small>${list.filter(unique).length} of ${n} pattern only</small></div>
-      <div class="slots">${list.map((r,i) => `<button class="${unique(r) ? 'only' : 'shared'}" aria-label="${groups[g]} ${i+1}, ${unique(r) ? 'pattern only' : 'also on another list'}" aria-pressed="false">${i+1}</button>`).join('')}</div>
-      <section class="detail" aria-live="polite"></section></article>`).join('');
-    const panels = [...el('panels').querySelectorAll('article')];
-    function choose(g, i) {
-      const panel = panels[g];
-      panel.querySelectorAll('button').forEach((b,j) => b.setAttribute('aria-pressed', j === i));
-      panel.querySelector('.detail').innerHTML = `<small>${g ? 'Business' : 'Person'} ${i+1} · ${unique(lists[g][i]) ? 'Pattern only' : 'Also on another list'}</small>` + caseText(lists[g][i], method, n);
-      current = g * n + i;
+  el('badge').textContent = source === 'team' ? 'December 2026 · Simulated data' : 'Example data';
+  el('foot').textContent = source === 'team'
+    ? 'These data are simulated and do not reflect real customers, transactions or business activity.'
+    : 'Example clients invented for this page. They are not the competition data.';
+  const lines = (box, list, total, text) => box.replaceChildren(...list.map(([label, value], i) =>
+    h('div', {class: 'measure' + (i ? ' other' : '')},
+      h('span', {text: label}),
+      h('div', {class: 'track', 'aria-hidden': 'true'}, h('i', {class: 'fill', css: {width: value / total * 100 + '%'}})),
+      h('b', {text: text(value)}))));
+
+  function measure(row, [label, field, format], top) {
+    const value = row[field], typical = row['med_' + field];
+    const scale = detailed ? Math.max(value, typical) : top;
+    let note = null;
+    if (detailed) {
+      if (!typical) note = value ? 'Most similar clients have none' : null;
+      else if (value >= typical) {
+        const times = value / typical;
+        note = `${times >= 10 ? count(times) : times.toFixed(1)}× the typical ${format(typical)}`;
+      } else note = `Typical is ${format(typical)}`;
     }
-    panels.forEach((panel,g) => {
-      panel.querySelectorAll('button').forEach((b,i) => b.onclick = () => choose(g,i));
-      choose(g,0);
-    });
-    current = 0;
-    el('next').disabled = count === 0;
-    el('next').onclick = () => {
-      for (let step=1; step<=total; step++) {
-        const pos = (current + step) % total;
-        if (unique(selected[pos])) {
-          const group = Math.floor(pos/n);
-          choose(group, pos % n);
-          panels[group].querySelector('.detail').scrollIntoView({block:'nearest'});
-          break;
-        }
-      }
-    };
-    const changes = [
-      ['Drop the cash check', original.filter(r => +r.no_cash_rank > n).length],
-      ['Ignore income and sales ranges', original.filter(r => +r.broad_rank > n).length],
-      ['Rank each pattern first', total - overlap]
-    ];
-    el('scenario').innerHTML = '<p>Cases replaced out of ' + total + '</p>' +
-      changes.map(([label,value]) => `<div class="measure"><span>${label}</span><progress max="${total}" value="${value}" aria-label="${label}"></progress><b>${value}</b></div>`).join('');
+    return h('div', {class: 'measure'},
+      h('span', {text: label}),
+      h('div', {class: 'track', 'aria-hidden': 'true'},
+        h('i', {class: 'fill', css: {width: (scale ? value / scale * 100 : 0) + '%'}}),
+        detailed && typical > 0 && h('i', {class: 'tick', css: {left: typical / scale * 100 + '%'}})),
+      h('b', {text: format(value)}),
+      note && h('small', null, typical > 0 && h('i', {class: 'tickkey'}), note));
   }
-  el('budget').onchange = draw;
-  el('mode').onchange = draw;
-  draw();
+
+  function card(row, kind, position, list, ruleField) {
+    const names = row[ruleField].split(' / ').filter(name => patterns[name]);
+    const blocks = names.map(name => {
+      const pattern = patterns[name];
+      const weakest = Math.min(...pattern.fields.map(([, field]) => row['p_' + field]));
+      const peers = row.comparison_n < 5000 ? `${count(row.comparison_n)} ${kind.peers}` : kind.all;
+      return [
+        h('h3', null, h('i', {class: 'swatch ' + pattern.slot}), pattern.title),
+        pattern.fields.map(spec => measure(row, spec, Math.max(...list.map(r => r[spec[1]])))),
+        h('p', {class: 'peers', text: !detailed ? `Compared with ${peers}.`
+          : weakest >= 1 ? `The highest of ${peers}.`
+          : `Higher than ${percent(weakest)} of ${peers}.`}),
+        h('dl', {class: 'review'},
+          h('dt', {text: 'Could be innocent'}), h('dd', {text: pattern.why}),
+          h('dt', {text: 'What to ask'}), h('dd', {text: pattern.ask}))
+      ];
+    });
+    return [
+      h('strong', {text: `${kind.one} ${position + 1}`}),
+      blocks
+    ];
+  }
+
+  function draw() {
+    const {n, method} = state, total = n * 2, rank = method + '_rank';
+    const ruleField = method === 'pattern' ? 'rule' : 'balanced_rule';
+    const lists = kinds.map(kind => rows.filter(r => r.kind === kind.key && r[rank] <= n).sort((a, b) => a[rank] - b[rank]));
+    const picks = lists.flat();
+    const group = r => patterns[r[ruleField]] ? r[ruleField] : 'several';
+    const tally = name => picks.filter(r => group(r) === name).length;
+    const mix = [...Object.entries(patterns).map(([name, p]) => ({name, label: p.title, slot: p.slot, value: tally(name)})),
+                 {name: 'several', label: several.title, slot: several.slot, value: tally('several')}].filter(part => part.value);
+    if (!mix.some(part => part.name === state.filter)) state.filter = null;
+    const match = r => !state.filter || group(r) === state.filter;
+
+    el('mix').replaceChildren(bar(mix, total), h('div', {class: 'chips', role: 'group', 'aria-label': 'Show one pattern'},
+      mix.map(part => h('button', {type: 'button', 'aria-pressed': String(state.filter === part.name),
+        onclick: () => { state.filter = state.filter === part.name ? null : part.name; draw(); }},
+        h('i', {class: 'swatch ' + part.slot}), `${part.label} · ${part.value}`))));
+
+    const panels = kinds.map((kind, g) => {
+      const list = lists[g];
+      const detail = h('section', {class: 'detail', 'aria-live': 'polite'});
+      const buttons = list.map((row, i) => h('button', {
+        type: 'button', class: (patterns[group(row)] || several).slot + (match(row) ? '' : ' dim'), tabindex: '-1',
+        'aria-pressed': 'false', text: i + 1,
+        'aria-label': `${kind.one} ${i + 1}, ${patterns[group(row)]?.title || several.title}`,
+        onclick: () => choose(i)
+      }));
+      function choose(i, focus) {
+        state.chosen[g] = i;
+        buttons.forEach((button, j) => {
+          button.setAttribute('aria-pressed', String(j === i));
+          button.tabIndex = j === i ? 0 : -1;
+        });
+        detail.replaceChildren(...card(list[i], kind, i, list, ruleField).flat(3));
+        if (focus) buttons[i].focus();
+      }
+      const grid = h('div', {class: 'slots', role: 'group', 'aria-label': kind.many, onkeydown: event => {
+        const top = buttons[0].offsetTop, columns = buttons.filter(b => b.offsetTop === top).length;
+        const step = {ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns}[event.key];
+        let to = step ? state.chosen[g] + step : event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : null;
+        if (to == null) return;
+        event.preventDefault();
+        choose(Math.max(0, Math.min(list.length - 1, to)), true);
+      }}, buttons);
+      const first = list.findIndex(match);
+      const keep = state.chosen[g] < list.length && match(list[state.chosen[g]]) ? state.chosen[g] : Math.max(first, 0);
+      const panel = h('article', {class: 'box'},
+        h('h2', {text: kind.many}), grid, detail);
+      choose(keep);
+      return {panel, choose, list};
+    });
+    el('panels').replaceChildren(...panels.map(p => p.panel));
+
+    const order = panels.flatMap((p, g) => p.list.map((row, i) => ({g, i, row}))).filter(x => match(x.row));
+    el('next').disabled = order.length === 0;
+    el('next').onclick = () => {
+      const at = order.findIndex(x => x.g === state.last?.g && x.i === state.last?.i);
+      const to = order[(at + 1) % order.length];
+      state.last = to;
+      panels[to.g].choose(to.i);
+      panels[to.g].panel.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    };
+    state.last = null;
+
+    const original = rows.filter(r => r.pattern_rank <= n);
+    const both = rows.filter(r => r.pattern_rank <= n && r.balanced_rank <= n).length;
+    const without = field => field in rows[0] && original.filter(r => r[field] > n).length;
+    const changes = [
+      ['Use the first version', without('v1_rank')],
+      ['Ignore cash deposits', without('no_cash_rank')],
+      ['Ignore income and sales', without('broad_rank')],
+      ['Give each pattern an equal share', total - both]
+    ].filter(change => change[1] !== false);
+    el('shift').textContent = `If one rule changes: how many of the ${total} picks change`;
+    el('scenario').replaceChildren(...changes.map(([label, value]) => h('div', {class: 'measure'},
+      h('span', {text: label}),
+      h('div', {class: 'track', 'aria-hidden': 'true'}, h('i', {class: 'fill', css: {width: value / total * 100 + '%'}})),
+      h('b', {text: `${value} of ${total}`}))));
+
+    // Fake cases hidden in ordinary accounts: share caught at one size up top, every size in the fold.
+    if (data.checks) {
+      const c = data.checks, at = Math.max(c.doses.indexOf(0.25), 0);
+      const share = list => Math.round(c.found[n][list][at] / c.planted[at] * 100);
+      el('testhead').replaceChildren(h('span', {class: 'number', text: share(method) + '%'}), ' of the fake cases we hid in ordinary accounts were caught');
+      lines(el('caught'), [['Our picks', share(method)], ['Biggest accounts', share('value')]], 100, v => v + '%');
+      lineChart(el('planted'), c, n, method);
+    }
+
+    // Staff follow-up check: picks the bank's staff had already phoned about their payments.
+    if (calls) {
+      const f = calls.found[n];
+      const of = value => `${Math.round(value)} of ${total}`;
+      el('proofhead').replaceChildren(h('span', {class: 'number', text: f[method]}),
+        ` of our ${total} picks had already been called by bank staff about their payments`);
+      lines(el('followup'), [['Our picks', f[method]], ['Biggest accounts', f.value], ['Random picks', f.luck]], total, of);
+      lines(el('morecalls'), [['Our picks', f[method]], ...('v1' in f ? [['First version, made before we saw the calls', f.v1]] : []),
+                               ['Busiest accounts', f.count]], total, of);
+    }
+
+    const columns = [['Cash received', 'cash_in'], ['Email in', 'emt_in'], ['Email out', 'emt_out'],
+                     ['From abroad', 'wire_in'], ['Sent abroad', 'wire_out'], ['Cash out', 'cash_out']].filter(c => c[1] in rows[0]);
+    el('table').replaceChildren(
+      h('thead', null, h('tr', null, ['Pick', 'Pattern', ...columns.map(c => c[0] + ' ($)'), 'Rank by money', 'Rank by payments']
+        .map((text, i) => h('th', {scope: 'col', class: i > 1 ? 'num' : null, text})))),
+      h('tbody', null, lists.flatMap((list, g) => list.map((row, i) => h('tr', null,
+        h('th', {scope: 'row', text: `${kinds[g].one} ${i + 1}`}),
+        h('td', {text: patterns[group(row)]?.title || several.title}),
+        columns.map(([, field]) => h('td', {class: 'num', text: count(row[field])})),
+        h('td', {class: 'num', text: count(row.value_rank)}),
+        h('td', {class: 'num', text: count(row.count_rank)}))))));
+  }
+
+  el('budget').onchange = event => { state.n = Number(event.target.value); state.chosen = [0, 0]; draw(); };
   el('dashboard').hidden = false;
-  el('heading').focus();
-  window.scrollTo(0,0);
+  el('test').hidden = !data.checks;
+  el('proof').hidden = el('others').hidden = !calls;
+  el('more').hidden = !data.checks;
+  el('evidence').classList.toggle('one', !calls || !data.checks);
+  draw();
+  let width = el('planted').clientWidth;
+  new ResizeObserver(() => {
+    if (!data.checks || el('planted').clientWidth === width) return;
+    width = el('planted').clientWidth;
+    if (width) lineChart(el('planted'), data.checks, state.n, state.method);
+  }).observe(el('planted'));
 }

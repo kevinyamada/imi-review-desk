@@ -10,32 +10,4 @@
 <link rel="stylesheet" href="../style.css">
 <script type="module" src="./team.mjs"></script>
 </head>
-<body>
-<header><div class="line"><b>Team 58</b><span>Review desk</span>
-<button id="copy" hidden>Copy team link</button></div></header>
-<main>
-<section id="gate" aria-live="polite">
-<p id="message">Opening…</p>
-<noscript>Enable JavaScript to open the dashboard.</noscript>
-</section>
-<section id="dashboard" hidden>
-<div class="eyebrow">December 2026 · Simulated data</div>
-<h1 id="heading" tabindex="-1">Who gets a closer look?</h1>
-<div class="story box">
-<section><h2>Top 50 by money received</h2><div id="pooled"></div></section>
-<section><h2>Equal split by client type</h2><div id="split"></div></section>
-</div>
-<div class="controls"><label>Total reviews<select id="budget"><option value="10">20</option><option value="25" selected>50</option><option value="50">100</option></select></label>
-<label>Method<select id="mode"><option value="pattern">Compare similar clients</option><option value="balanced">Rank each pattern first</option></select></label></div>
-<div class="box result"><div id="answer" aria-live="polite"></div><div id="legend"></div></div>
-<div class="explore"><h2>Cases</h2><button id="next">Next unique case →</button></div>
-<div id="panels"></div>
-<details class="box" open><summary>Changes to the original list</summary><div id="scenario"></div></details>
-<details class="box"><summary>Method and sources</summary>
-<p>5,000 people and 5,000 businesses. Each method gets the same number of reviews per group.</p>
-<p>We compare clients in similar income or sales ranges. Each range doubles in size. With fewer than 200 peers or no positive income or sales figure, we use the entire client type.</p>
-<p>Each pattern takes the lowest rank among its measures. Email transfers in both directions use amounts and counts. International transfers apply only to businesses. The strongest pattern sets the client’s rank.</p>
-<p>The second method ranks each pattern within the group first. We added it after cash dominated the original list.</p>
-<p>Missing categories count as zero recorded activity. Dates, recipients and outcomes are unconfirmed. Rankings measure review priority. Accuracy is unknown.</p>
-<p>Team rules informed by FINTRAC’s <a href="https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng" rel="noreferrer">extortion bulletin</a> and <a href="https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng" rel="noreferrer">trade alert</a>.</p></details>
-<footer>These data are simulated and do not reflect real customers, transactions or business activity.</footer></section></main></body></html>
+<body><main><p>Opening…</p><noscript><p>Enable JavaScript to open the dashboard.</p></noscript></main></body></html>
