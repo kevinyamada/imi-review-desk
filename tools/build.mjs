@@ -27,8 +27,10 @@ if (example) process.exit(0);
 
 const shot = snapshot(rows);
 console.log('Running the validation checks (a few minutes)...');
-const result = validate(rows);
-writeFileSync(here('../private/validation.json'), JSON.stringify(result, null, 1));
+// --reuse keeps the last validation when only the page or the note checks changed, not the ranking.
+const reuse = process.argv.includes('--reuse') && existsSync(here('../private/validation.json'));
+const result = reuse ? JSON.parse(readFileSync(here('../private/validation.json'), 'utf8')) : validate(rows);
+if (!reuse) writeFileSync(here('../private/validation.json'), JSON.stringify(result, null, 1));
 shot.checks = forDashboard(result);
 // Staff follow-up check. private/work/note_flags.csv comes from analysis/enrichment.py, which sorts the
 // branch notes without reading any ranking. Only counts go into the snapshot.
@@ -38,7 +40,10 @@ if (existsSync(flagFile)) {
   const at = head.split(',').indexOf('P');
   const called = new Set(lines.map(l => l.split(',')).filter(c => c[at] === 'True').map(c => c[0]));
   shot.checks.followup = followup(rows, called);
-  console.log('Staff follow-up check:', JSON.stringify(shot.checks.followup.found));
+  // Held-out test from analysis/holdout.py: a fixed rule picks the extra pattern on one half of the clients, the other half tests it.
+  const held = here('../private/work/holdout.json');
+  if (existsSync(held)) shot.checks.followup.heldout = JSON.parse(readFileSync(held, 'utf8'));
+  console.log('Staff follow-up check:', JSON.stringify(shot.checks.followup.found), JSON.stringify(shot.checks.followup.card), JSON.stringify(shot.checks.followup.heldout));
 }
 const round = v => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e6) / 1e6 : v;
 shot.rows = shot.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)])));

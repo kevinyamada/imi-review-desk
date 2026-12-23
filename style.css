@@ -70,7 +70,7 @@ h3 .swatch{margin:0}
 .p5{background:var(--person);color:#0b0b0b!important}
 .pair.one{grid-template-columns:1fr}
 #followup .measure,#caught .measure{grid-template-columns:minmax(150px,1fr) 1.6fr 82px;margin-top:14px}
-#morecalls .measure{grid-template-columns:minmax(230px,1fr) 2fr 92px;margin-top:14px}
+#heldout .measure{grid-template-columns:minmax(230px,1fr) 2fr 92px;margin-top:14px}
 .other .fill{background:var(--person)}
 .lead{margin:-6px 0 22px;font-size:20px;color:var(--muted)}
 details table{margin-top:14px}
@@ -151,7 +151,7 @@ thead th{position:sticky;top:0;background:var(--surface);color:var(--muted)}
   fieldset label{flex:1 1 0;display:flex}
   fieldset span{flex:1;min-width:0;padding:9px 8px;display:grid;place-items:center;line-height:1.25}
   .number{font-size:44px}
-  .measure,#scenario .measure,#followup .measure,#caught .measure,#morecalls .measure{grid-template-columns:1fr auto}
+  .measure,#scenario .measure,#followup .measure,#caught .measure,#heldout .measure{grid-template-columns:1fr auto}
   .measure .track{grid-row:2;grid-column:1/-1}
   .measure small{grid-column:1/-1}
   .slots{grid-template-columns:repeat(5,1fr);gap:8px}

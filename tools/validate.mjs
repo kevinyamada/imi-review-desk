@@ -235,7 +235,16 @@ export function followup(rows, called) {
     found[n].luck = Math.round(kinds.reduce((sum, kind) => { const group = rows.filter(r => r.kind === kind);
       return sum + n * group.filter(r => called.has(r.client_id)).length / group.length; }, 0) * 10) / 10;
   }
-  return {called: called.size, found};
+  // Each pattern alone: calls among the 25 clients of a type who score highest on it.
+  const card = {};
+  for (const kind of kinds) {
+    const group = rows.filter(r => r.kind === kind);
+    card[kind] = {luck: Math.round(25 * group.filter(r => called.has(r.client_id)).length / group.length * 10) / 10};
+    for (const flow of Object.keys(flows).filter(flow => flows[flow].kinds.includes(kind))) {
+      card[kind][flow] = [...group].sort((a, b) => b[flow] - a[flow] || a.pattern_rank - b.pattern_rank).slice(0, 25).filter(r => called.has(r.client_id)).length;
+    }
+  }
+  return {called: called.size, found, card};
 }
 
 // The small part of the results the dashboard draws: found counts by dose, no cells.

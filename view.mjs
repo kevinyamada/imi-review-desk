@@ -265,8 +265,7 @@ export function display(data, source) {
       el('proofhead').replaceChildren(h('span', {class: 'number', text: f[method]}),
         ` of our ${total} picks had already been called by bank staff about their payments`);
       lines(el('followup'), [['Our picks', f[method]], ['Biggest accounts', f.value], ['Random picks', f.luck]], total, of);
-      lines(el('morecalls'), [['Our picks', f[method]], ...('v1' in f ? [['First version, made before we saw the calls', f.v1]] : []),
-                               ['Busiest accounts', f.count]], total, of);
+
     }
 
     const columns = [['Cash received', 'cash_in'], ['Email in', 'emt_in'], ['Email out', 'emt_out'],
@@ -285,7 +284,25 @@ export function display(data, source) {
   el('budget').onchange = event => { state.n = Number(event.target.value); state.chosen = [0, 0]; draw(); };
   el('dashboard').hidden = false;
   el('test').hidden = !data.checks;
-  el('proof').hidden = el('others').hidden = !calls;
+  el('proof').hidden = !calls;
+  // Fixed results in the fold: the held-out test of the fourth pattern, and each pattern on its own.
+  const held = calls?.heldout, alone = calls?.card;
+  el('others').hidden = !held;
+  if (held) {
+    el('ncand').textContent = held.candidates;
+    const tests = Object.values(held.tests), sum = field => tests.reduce((s, t) => s + t[field], 0), checks = sum('checks');
+    lines(el('heldout'), [['Our picks', sum('ours')], ['Without the fourth pattern', sum('without')], ['Random picks', sum('luck')]],
+      checks, value => `${Math.round(value)} of ${checks}`);
+  }
+  el('cardbox').hidden = !alone;
+  if (alone) {
+    const cell = (kind, flow) => h('td', {class: 'num', text: flow in alone[kind] ? `${Math.round(alone[kind][flow])} of 25` : '–'});
+    const names = {cash: 'Cash and EMT', emt: 'Two-way EMT', wire: 'International wires', out: 'Cash withdrawn'};
+    el('card').replaceChildren(
+      h('thead', null, h('tr', null, ['Pattern', 'People', 'Businesses'].map((text, i) => h('th', {scope: 'col', class: i ? 'num' : null, text})))),
+      h('tbody', null, [...Object.entries(names).map(([flow, name]) => [patterns[name].title, flow]), ['Random picks', 'luck']].map(([title, flow]) =>
+        h('tr', null, h('th', {scope: 'row', text: title}), cell('Individual', flow), cell('Business', flow)))));
+  }
   el('more').hidden = !data.checks;
   el('evidence').classList.toggle('one', !calls || !data.checks);
   draw();
