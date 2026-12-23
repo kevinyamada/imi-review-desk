@@ -117,6 +117,7 @@ export function display(data, source) {
   const detailed = rows.length > 0 && 'med_cash_in' in rows[0];
   const state = {n: 25, method: 'pattern', filter: null, chosen: [0, 0]};
   const calls = data.checks?.followup;
+  const quarter = data.checks ? data.checks.doses.indexOf(0.25) : -1, tested = quarter >= 0;
 
   el('badge').textContent = source === 'team' ? 'December 2026 · Simulated data' : 'Example data';
   el('foot').textContent = source === 'team'
@@ -126,7 +127,7 @@ export function display(data, source) {
     h('div', {class: 'measure' + (i ? ' other' : '')},
       h('span', {text: label}),
       h('div', {class: 'track', 'aria-hidden': 'true'}, h('i', {class: 'fill', css: {width: value / total * 100 + '%'}})),
-      h('b', {text: text(value)}))));
+      h('b', {text: (label === 'Random picks' ? '~' : '') + text(value)}))));
 
   function measure(row, [label, field, format], top) {
     const value = row[field], typical = row['med_' + field];
@@ -250,12 +251,33 @@ export function display(data, source) {
       h('b', {text: `${value} of ${total}`}))));
 
     // Fake cases hidden in ordinary accounts: share caught at one size up top, every size in the fold.
-    if (data.checks) {
-      const c = data.checks, at = Math.max(c.doses.indexOf(0.25), 0);
+    if (tested) {
+      const c = data.checks, at = quarter;
       const share = list => Math.round(c.found[n][list][at] / c.planted[at] * 100);
       el('testhead').replaceChildren(h('span', {class: 'number', text: share(method) + '%'}), ' of the fake cases we hid in ordinary accounts were caught');
       lines(el('caught'), [['Our picks', share(method)], ['Biggest accounts', share('value')]], 100, v => v + '%');
       lineChart(el('planted'), c, n, method);
+    }
+
+    // Each pattern on its own, for people and for businesses: staff calls among its strongest clients,
+    // and fake cases caught at a quarter of income or sales.
+    if (alone) {
+      const names = {cash: 'Cash and EMT', emt: 'Two-way EMT', wire: 'International wires', out: 'Cash withdrawn'};
+      const called = (kind, flow) => { const v = alone[kind][flow];
+        return v == null ? '–' : Array.isArray(v) ? `${v[0]} of ${v[1]}` : flow === 'luck' ? `~${Math.round(v)} of 25` : `${v} of 25`; };
+      const cells = data.checks.byFlow;
+      const caught = (kind, flow) => { const c = cells?.find(c => c.kind === kind && c.flow === flow);
+        return c ? Math.round(c.found[n] / c.planted * 100) + '%' : flow === 'luck' ? '' : names[flow] && alone[kind][flow] != null ? 'not tested' : '–'; };
+      const groups = [['Called by staff', 'of its 25 strongest clients'], ...(cells ? [['Fake cases caught', 'at a quarter of income or sales']] : [])];
+      el('card').replaceChildren(
+        h('thead', null,
+          h('tr', null, h('th', {scope: 'col', rowspan: 2, text: 'Pattern'}),
+            groups.map(([text, note]) => h('th', {scope: 'colgroup', colspan: 2, class: 'num'}, text, h('small', {text: note})))),
+          h('tr', null, groups.flatMap(() => ['People', 'Businesses']).map(text => h('th', {scope: 'col', class: 'num', text})))),
+        h('tbody', null, [...Object.entries(names).map(([flow, name]) => [patterns[name].title, flow]), ['Random picks', 'luck']].map(([title, flow]) =>
+          h('tr', null, h('th', {scope: 'row', text: title}),
+            ['Individual', 'Business'].map(kind => h('td', {class: 'num', text: called(kind, flow)})),
+            cells ? ['Individual', 'Business'].map(kind => h('td', {class: 'num', text: caught(kind, flow)})) : null))));
     }
 
     // Staff follow-up check: picks the bank's staff had already phoned about their payments.
@@ -283,7 +305,7 @@ export function display(data, source) {
 
   el('budget').onchange = event => { state.n = Number(event.target.value); state.chosen = [0, 0]; draw(); };
   el('dashboard').hidden = false;
-  el('test').hidden = !data.checks;
+  el('test').hidden = !tested;
   el('proof').hidden = !calls;
   // Fixed results in the fold: the held-out test of the fourth pattern, and each pattern on its own.
   const held = calls?.heldout, alone = calls?.card;
@@ -294,17 +316,17 @@ export function display(data, source) {
     lines(el('heldout'), [['Our picks', sum('ours')], ['Without the fourth pattern', sum('without')], ['Random picks', sum('luck')]],
       checks, value => `${Math.round(value)} of ${checks}`);
   }
+  const depth = calls?.depth;
+  el('depthbox').hidden = !depth;
+  if (depth) el('depth').replaceChildren(...kinds.map(kind => {
+    const box = h('div', {class: 'depth'});
+    lines(box, [...depth[kind.key].map((value, i) => [`${i * 25 + 1} to ${i * 25 + 25}`, value]), ['Random picks', alone[kind.key].luck]], 25, value => `${Math.round(value)} of 25`);
+    box.prepend(h('h4', {text: kind.many}));
+    for (const row of box.querySelectorAll('.measure')) row.classList.toggle('other', row.firstChild.textContent === 'Random picks');
+    return box;
+  }));
   el('cardbox').hidden = !alone;
-  if (alone) {
-    const cell = (kind, flow) => h('td', {class: 'num', text: flow in alone[kind] ? `${Math.round(alone[kind][flow])} of 25` : '–'});
-    const names = {cash: 'Cash and EMT', emt: 'Two-way EMT', wire: 'International wires', out: 'Cash withdrawn'};
-    el('card').replaceChildren(
-      h('thead', null, h('tr', null, ['Pattern', 'People', 'Businesses'].map((text, i) => h('th', {scope: 'col', class: i ? 'num' : null, text})))),
-      h('tbody', null, [...Object.entries(names).map(([flow, name]) => [patterns[name].title, flow]), ['Random picks', 'luck']].map(([title, flow]) =>
-        h('tr', null, h('th', {scope: 'row', text: title}), cell('Individual', flow), cell('Business', flow)))));
-  }
-  el('more').hidden = !data.checks;
-  el('evidence').classList.toggle('one', !calls || !data.checks);
+  el('more').hidden = !tested;
   draw();
   let width = el('planted').clientWidth;
   new ResizeObserver(() => {

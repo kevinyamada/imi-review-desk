@@ -5,7 +5,7 @@
 import {readFileSync, writeFileSync, existsSync, mkdirSync, rmSync} from 'node:fs';
 import {webcrypto as crypto} from 'node:crypto';
 import {readClients, rankAll, snapshot} from '../release.mjs';
-import {validate, forDashboard, followup} from './validate.mjs';
+import {validate, forDashboard, followup, fingerprint} from './validate.mjs';
 
 const here = path => new URL(path, import.meta.url);
 const source = process.argv[2];
@@ -28,8 +28,13 @@ if (example) process.exit(0);
 const shot = snapshot(rows);
 console.log('Running the validation checks (a few minutes)...');
 // --reuse keeps the last validation when only the page or the note checks changed, not the ranking.
-const reuse = process.argv.includes('--reuse') && existsSync(here('../private/validation.json'));
-const result = reuse ? JSON.parse(readFileSync(here('../private/validation.json'), 'utf8')) : validate(rows);
+// It is refused when the saved validation belongs to a different ranking.
+const mark = await fingerprint(rows);
+const saved = process.argv.includes('--reuse') && existsSync(here('../private/validation.json'))
+  ? JSON.parse(readFileSync(here('../private/validation.json'), 'utf8')) : null;
+if (saved && saved.fingerprint !== mark) console.log('The saved validation is for a different ranking. Running it again.');
+const reuse = saved?.fingerprint === mark;
+const result = reuse ? saved : Object.assign(validate(rows), {fingerprint: mark});
 if (!reuse) writeFileSync(here('../private/validation.json'), JSON.stringify(result, null, 1));
 shot.checks = forDashboard(result);
 // Staff follow-up check. private/work/note_flags.csv comes from analysis/enrichment.py, which sorts the
@@ -42,7 +47,11 @@ if (existsSync(flagFile)) {
   shot.checks.followup = followup(rows, called);
   // Held-out test from analysis/holdout.py: a fixed rule picks the extra pattern on one half of the clients, the other half tests it.
   const held = here('../private/work/holdout.json');
-  if (existsSync(held)) shot.checks.followup.heldout = JSON.parse(readFileSync(held, 'utf8'));
+  if (existsSync(held)) {
+    const test = JSON.parse(readFileSync(held, 'utf8'));
+    if (test.fingerprint === mark) shot.checks.followup.heldout = {candidates: test.candidates, tests: test.tests};
+    else console.log('private/work/holdout.json is for a different ranking and was left out. Run analysis/holdout.py again.');
+  }
   console.log('Staff follow-up check:', JSON.stringify(shot.checks.followup.found), JSON.stringify(shot.checks.followup.card), JSON.stringify(shot.checks.followup.heldout));
 }
 const round = v => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e6) / 1e6 : v;

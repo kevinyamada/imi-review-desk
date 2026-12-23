@@ -71,6 +71,7 @@ function detection(rows, rand, {doses, hosts, batch, oneSided = false}) {
     const ordinary = group.map((r, i) => i).filter(i => group[i].profile > 0 && lists.every(l => group[i][l + '_rank'] > 50));
     for (const [flow, spec] of Object.entries(flows)) {
       if (!(spec.planted ?? spec.kinds).includes(kind)) continue;
+      if (oneSided && spec.linked) continue;   // with nothing withdrawn this pattern has no one-sided form
       const chosen = shuffle(ordinary, rand).slice(0, hosts);
       for (const dose of doses) {
         const hit = Object.fromEntries(budgets.map(n => [n, Object.fromEntries(lists.map(l => [l, 0]))]));
@@ -235,20 +236,38 @@ export function followup(rows, called) {
     found[n].luck = Math.round(kinds.reduce((sum, kind) => { const group = rows.filter(r => r.kind === kind);
       return sum + n * group.filter(r => called.has(r.client_id)).length / group.length; }, 0) * 10) / 10;
   }
-  // Each pattern alone: calls among the 25 clients of a type who score highest on it.
+  // Each pattern alone: calls among the 25 clients of a type who score highest on it. Clients with
+  // no score on the pattern are never counted, so a rare pattern reports fewer than 25: [calls, clients].
   const card = {};
   for (const kind of kinds) {
     const group = rows.filter(r => r.kind === kind);
     card[kind] = {luck: Math.round(25 * group.filter(r => called.has(r.client_id)).length / group.length * 10) / 10};
     for (const flow of Object.keys(flows).filter(flow => flows[flow].kinds.includes(kind))) {
-      card[kind][flow] = [...group].sort((a, b) => b[flow] - a[flow] || a.pattern_rank - b.pattern_rank).slice(0, 25).filter(r => called.has(r.client_id)).length;
+      const top = group.filter(r => r[flow] > 0).sort((a, b) => b[flow] - a[flow] || a.pattern_rank - b.pattern_rank).slice(0, 25);
+      card[kind][flow] = [top.filter(r => called.has(r.client_id)).length, top.length];
     }
   }
-  return {called: called.size, found, card};
+  // How deep the list stays useful: calls in each block of 25 ranks, per client type.
+  const depth = Object.fromEntries(kinds.map(kind => [kind, [0, 25, 50, 75, 100, 125].map(from =>
+    rows.filter(r => r.kind === kind && r.pattern_rank > from && r.pattern_rank <= from + 25 && called.has(r.client_id)).length)]));
+  return {called: called.size, found, card, depth};
 }
 
-// The small part of the results the dashboard draws: found counts by dose, no cells.
-export const forDashboard = result => ({doses: result.detection.doses, planted: result.detection.planted, found: result.detection.found});
+// The small part of the results the dashboard draws: found counts by dose, and for the main list
+// the counts by pattern and client type at a quarter of income or sales.
+export const forDashboard = result => {
+  const d = result.detection;
+  return {doses: d.doses, planted: d.planted, found: d.found,
+    byFlow: d.cells.filter(c => c.dose === 0.25).map(c => ({kind: c.kind, flow: c.flow, planted: c.planted,
+      found: Object.fromEntries(budgets.map(n => [n, c.hit[n].pattern]))}))};
+};
+
+// A short code for one ranking, so saved results are never joined to a different ranking.
+export const fingerprint = async rows => {
+  const text = rows.map(r => r.client_id + ',' + r.pattern_rank).sort().join('\n');
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+};
 
 function report(result, label) {
   const table = (head, body) => `| ${head.join(' | ')} |\n|${head.map(() => '---').join('|')}|\n` + body.map(r => `| ${r.join(' | ')} |`).join('\n') + '\n';

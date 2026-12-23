@@ -12,7 +12,8 @@ async function open() {
       display(await unlock(key), 'team');
       el('copy').hidden = false;
       return;
-    } catch {
+    } catch (error) {
+      console.error(error);
       el('notice').textContent = 'This team link is incomplete. Showing example clients instead.';
       el('notice').hidden = false;
     }
