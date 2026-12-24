@@ -112,6 +112,73 @@ function lineChart(box, checks, n, method) {
   box.replaceChildren(legend, chart);
 }
 
+// One line in the accent colour: a public series over the years, last point and peak labelled.
+function trendChart(box, years, values) {
+  const width = Math.max(box.clientWidth, 280), height = 210, left = 40, right = 30, top = 26, bottom = 30;
+  const max = Math.ceil(Math.max(...values) / 10) * 10, last = values.length - 1, peak = values.indexOf(Math.max(...values));
+  const x = i => left + i * (width - left - right) / last, y = v => top + (1 - v / max) * (height - top - bottom);
+  const every = width < 520 ? 3 : 1;
+  box.replaceChildren(svg('svg', {width, height, viewBox: `0 0 ${width} ${height}`, role: 'img',
+    'aria-label': years.map((year, i) => `${year}: ${values[i]}`).join(', ')},
+    [0, max / 2, max].map(v => [svg('line', {class: 'grid', x1: left, x2: width - right, y1: y(v), y2: y(v)}),
+      svg('text', {class: 'axis', x: left - 8, y: y(v) + 5, 'text-anchor': 'end'}, String(v))]),
+    years.map((year, i) => (last - i) % every === 0 && svg('text', {class: 'axis', x: x(i), y: height - 8, 'text-anchor': 'middle'}, String(year))),
+    svg('g', {class: 'series ours'},
+      svg('polyline', {points: values.map((v, i) => `${x(i)},${y(v)}`).join(' ')}),
+      values.map((v, i) => { const dot = svg('circle', {cx: x(i), cy: y(v), r: 4.5}); dot.append(svg('title', null, `${years[i]}: ${v} per 100,000 people`)); return dot; })),
+    [...new Set([peak, last])].map(i => svg('text', {class: 'end', x: x(i), y: y(values[i]) - 11, 'text-anchor': i === last ? 'end' : 'middle'}, String(values[i])))));
+}
+
+const products = {cash_in: 'Cash deposited', cash_out: 'Cash withdrawn', emt_in: 'Email transfers received', emt_out: 'Email transfers sent',
+  wintl_in: 'Received from abroad', wintl_out: 'Sent abroad', card_in: 'Card payments received', card_out: 'Card payments made',
+  cheque_in: 'Cheques deposited', cheque_out: 'Cheques written', payroll_in: 'Pay received', other_in: 'Other money in', other_out: 'Other money out',
+  wdom_in: 'Wires received in Canada', wdom_out: 'Wires sent in Canada', eft_in: 'Electronic transfers received'};
+const verdicts = {confirmed: 'Passed', 'source only': 'Kept on its source alone', 'not adopted': 'Not added', 'cannot test': 'Too rare to test', 'does not apply': '–'};
+
+// The whole bank: where the flagged clients are, which money they move, one outside trend, and the test for new patterns.
+function bank(p) {
+  const share = Math.round(p.base * 100) + '%';
+  const top = Math.ceil(Math.max(...p.places.map(x => Math.max(x.high, x.flagged) / x.clients * 1000)) / 20) * 20;
+  const outside = p.places.filter(x => x.flagged < x.low || x.flagged > x.high).length;
+  el('wherehead').textContent = outside ? `${outside} of ${p.places.length} regions stand out` : 'No province stands out';
+  el('where').replaceChildren(
+    h('div', {class: 'keys'}, h('span', null, h('i', {class: 'dotkey'}), 'Flagged per 1,000 clients'), h('span', null, h('i', {class: 'bandkey'}), 'What chance alone gives')),
+    ...p.places.map(x => { const rate = x.flagged / x.clients * 1000, at = v => v / x.clients * 1000 / top * 100 + '%';
+      return h('div', {class: 'measure', title: `${x.name}: ${x.flagged} of ${count(x.clients)} clients flagged; chance alone gives ${x.low} to ${x.high}`},
+        h('span', {text: x.name}),
+        h('div', {class: 'track', 'aria-hidden': 'true'},
+          h('i', {class: 'band', css: {left: at(x.low), width: `calc(${at(x.high)} - ${at(x.low)})`}}), h('i', {class: 'dot', css: {left: at(x.flagged)}})),
+        h('b', {text: Math.round(rate)})); }));
+
+  const lead = [...p.products].sort((a, b) => b.share - a.share)[0];
+  el('moneyhead').replaceChildren(h('span', {class: 'number', text: whole(lead.share)}),
+    ` of ${products[lead.key].toLowerCase()} by ${lead.kind === 'Business' ? 'businesses' : 'people'} runs through the ${share} we flag`);
+  const widest = Math.max(...p.products.map(x => x.share));
+  el('money').replaceChildren(...kinds.map(kind => h('div', {class: 'depth'}, h('h4', {text: kind.many}),
+    p.products.filter(x => x.kind === kind.key).map(x => h('div', {class: 'measure', title: `${count(x.users)} clients use it`},
+      h('span', {text: products[x.key] || x.key}),
+      h('div', {class: 'track', 'aria-hidden': 'true'}, h('i', {class: 'fill', css: {width: x.share / widest * 100 + '%'}}), h('i', {class: 'tick', css: {left: p.base / widest * 100 + '%'}})),
+      h('b', {text: whole(x.share)}))))),
+    h('small', null, h('i', {class: 'tickkey'}), `${share}: their share of clients`));
+
+  const t = p.trend, last = t.rate.length - 1, back = Math.max(0, last - 6);
+  el('trendhead').replaceChildren(h('span', {class: 'number', text: (t.rate[last] / t.rate[back]).toFixed(1) + '×'}),
+    ` the ${t.years[back]} rate: extortion reported to police in Canada, ${t.years[last]}`);
+  trendChart(el('trend'), t.years, t.rate);
+  let width = el('trend').clientWidth;
+  new ResizeObserver(() => { if (el('trend').clientWidth && el('trend').clientWidth !== width) { width = el('trend').clientWidth; trendChart(el('trend'), t.years, t.rate); } }).observe(el('trend'));
+
+  el('gatebox').hidden = !p.gate;
+  if (p.gate) {
+    const tried = p.gate.filter(g => !g.listed), added = tried.filter(g => g.people === 'confirmed' || g.businesses === 'confirmed').length;
+    el('gatehead').textContent = `New patterns must pass a test: ${tried.length} tried, ${added} added`;
+    el('gate').replaceChildren(
+      h('thead', null, h('tr', null, ['Pattern', 'In the list', 'People', 'Businesses'].map(text => h('th', {scope: 'col', text})))),
+      h('tbody', null, p.gate.map(g => h('tr', null, h('th', {scope: 'row', text: g.method}), h('td', {text: g.listed ? 'Yes' : 'No'}),
+        [g.people, g.businesses].map(v => h('td', {class: v === 'confirmed' ? 'pass' : null, text: verdicts[v] || v}))))));
+  }
+}
+
 export function display(data, source) {
   const rows = data.rows;
   const detailed = rows.length > 0 && 'med_cash_in' in rows[0];
@@ -166,8 +233,12 @@ export function display(data, source) {
           h('dt', {text: 'What to ask'}), h('dd', {text: pattern.ask}))
       ];
     });
+    // One score: how far the client stands above similar clients on the weaker side of its strongest pattern.
+    const score = detailed && names.length ? Math.floor(Math.max(...names.map(name =>
+      Math.min(...patterns[name].fields.map(([, field]) => row['p_' + field])))) * 100) : null;
     return [
-      h('strong', {text: `${kind.one} ${position + 1}`}),
+      h('div', {class: 'who'}, h('strong', {text: `${kind.one} ${position + 1}`}),
+        score != null && h('span', {class: 'score', title: 'Both sides of the pattern are higher than this share of similar clients'}, 'Risk score ', h('b', {text: score}), ' of 100')),
       blocks
     ];
   }
@@ -326,6 +397,8 @@ export function display(data, source) {
     return box;
   }));
   el('cardbox').hidden = !alone;
+  el('bank').hidden = !data.portfolio;
+  if (data.portfolio) bank(data.portfolio);
   el('more').hidden = !tested;
   draw();
   let width = el('planted').clientWidth;

@@ -54,6 +54,14 @@ if (existsSync(flagFile)) {
   }
   console.log('Staff follow-up check:', JSON.stringify(shot.checks.followup.found), JSON.stringify(shot.checks.followup.card), JSON.stringify(shot.checks.followup.heldout));
 }
+// Whole-bank view from analysis/framework.py and analysis/gate.py: counts by province and money product,
+// the test every pattern must pass, and one public Statistics Canada series. No client rows.
+const whole = here('../private/work/portfolio.json');
+if (existsSync(whole)) {
+  const {fingerprint: made, ...view} = JSON.parse(readFileSync(whole, 'utf8'));
+  if (made === mark) { shot.portfolio = view; console.log(`Whole-bank view: ${view.places.length} places, ${view.products.length} products, ${view.gate?.length ?? 0} patterns tested`); }
+  else console.log('private/work/portfolio.json is for a different ranking and was left out. Run analysis/framework.py again.');
+}
 const round = v => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e6) / 1e6 : v;
 shot.rows = shot.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, round(v)])));
 

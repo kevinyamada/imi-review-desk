@@ -133,6 +133,22 @@ details h3{margin:26px 0 10px;font-size:17px}
 .series.count polyline{stroke:var(--line);stroke-dasharray:6 4}
 .series.count path{fill:var(--line)}
 
+/* Whole-bank view: a dot for the observed rate inside the band chance alone would give */
+.who{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.score{font-size:15px;color:var(--muted)}
+.score b{font-size:24px;color:var(--green);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.band{position:absolute;top:0;bottom:0;background:var(--line);opacity:.45;border-radius:4px}
+.dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 2px var(--surface)}
+.keys .dotkey{border-radius:50%;background:var(--green)}
+.keys .bandkey{width:22px;background:var(--line);opacity:.45}
+#where .keys{margin:14px 0 4px}
+#where .measure{grid-template-columns:minmax(150px,1.2fr) 1.6fr 40px}
+#money .measure{grid-template-columns:minmax(170px,1.2fr) 1.5fr 48px}
+#money h4{margin:16px 0 0;font-size:16px}
+#trend svg{display:block;max-width:100%;margin-top:8px}
+#bank>.between{margin-top:34px}
+td.pass{color:var(--green);font-weight:650}
+#gatebox p{font-size:16px}
 details.box summary{cursor:pointer;font-weight:650;font-size:18px}
 .scroll{overflow:auto;margin-top:14px;max-height:460px}
 table{border-collapse:collapse;font-size:15px;width:100%}
@@ -141,7 +157,7 @@ thead th{position:sticky;top:0;background:var(--surface);color:var(--muted)}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 
 @media(forced-colors:active){
-  .bar i,.fill,.tick,.tickkey,.swatch,.keys i,.slots button,#planted svg{forced-color-adjust:none}
+  .bar i,.fill,.tick,.tickkey,.swatch,.keys i,.slots button,#planted svg,#trend svg,.band,.dot{forced-color-adjust:none}
   .shared{box-shadow:inset 0 0 0 2px var(--ink)}
 }
 @media(max-width:850px){
@@ -162,7 +178,7 @@ thead th{position:sticky;top:0;background:var(--surface);color:var(--muted)}
   fieldset label{flex:1 1 0;display:flex}
   fieldset span{flex:1;min-width:0;padding:9px 8px;display:grid;place-items:center;line-height:1.25}
   .number{font-size:44px}
-  .measure,#scenario .measure,#followup .measure,#caught .measure,#heldout .measure,.depth .measure{grid-template-columns:1fr auto}
+  .measure,#scenario .measure,#followup .measure,#caught .measure,#heldout .measure,.depth .measure,#where .measure,#money .measure{grid-template-columns:1fr auto}
   .measure .track{grid-row:2;grid-column:1/-1}
   .measure small{grid-column:1/-1}
   .slots{grid-template-columns:repeat(5,1fr);gap:8px}
