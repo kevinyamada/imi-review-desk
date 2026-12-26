@@ -193,10 +193,10 @@ export async function readClients(buffer, {verify = true} = {}) {
   return clients;
 }
 
-export function rankAll(rows) {
+export function rankAll(rows, expect = 5000) { // expect: clients of each type in this release; pass 0 to rank another extract
   for (const kind of kinds) {
     const group = rows.filter(r => r.kind === kind);
-    if (group.length !== 5000 || group.some(r => !Number.isFinite(r.credits))) {
+    if ((expect && group.length !== expect) || group.length < 2 || group.some(r => !Number.isFinite(r.credits))) {
       throw Error('Could not reconstruct the full release. Try the original ZIP again.');
     }
     rankGroup(group);
@@ -216,5 +216,5 @@ export function snapshot(rows) {
 }
 
 export async function loadRelease(buffer, options) {
-  return snapshot(rankAll([...(await readClients(buffer, options)).values()]));
+  return snapshot(rankAll([...(await readClients(buffer, options)).values()], options?.expect));
 }
