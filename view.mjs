@@ -30,12 +30,19 @@ function svg(tag, props, ...children) {
 
 const bulletin = ['FINTRAC special bulletin on extortion, 2026', 'https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng'];
 const alert = ['FINTRAC operational alert on trade, 2018', 'https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng'];
+const fraud = ['FINTRAC special bulletin on fraud, 2020', 'https://fintrac-canafe.canada.ca/intel/operation/covid-eng'];
+const romance = ['FINTRAC operational alert on romance fraud, 2019', 'https://fintrac-canafe.canada.ca/intel/operation/rf-eng'];
+const provinces = {ON: 'Ontario', QC: 'Quebec', BC: 'British Columbia', AB: 'Alberta', MB: 'Manitoba', SK: 'Saskatchewan', NS: 'Nova Scotia', NB: 'New Brunswick', NL: 'Newfoundland and Labrador'};
+const region = row => provinces[row.province] || 'Smaller provinces and territories';
+// `unconfirmed` lists the client types for which the pattern rests on its public source alone: staff calls neither
+// support nor refute it. It mirrors the verdict column of private/task3/gate.csv (analysis/gate.py).
 const patterns = {
   'Cash and EMT': {
     slot: 'p1', title: 'Cash in, email transfers out',
     fields: [['Cash received', 'cash_in', money], ['Sent by email transfer', 'emt_out', money]],
     why: 'Cash sales could cover ordinary bills.',
     ask: 'Do the dates and recipients match the bills?',
+    unconfirmed: ['Business'],
     source: bulletin
   },
   'Two-way EMT': {
@@ -44,6 +51,7 @@ const patterns = {
              ['Transfers received', 'emt_in_n', count], ['Transfers sent', 'emt_out_n', count]],
     why: 'Shared bills or customer payments could explain this.',
     ask: 'Who sent and received the money, and why?',
+    unconfirmed: ['Individual', 'Business'],
     source: bulletin
   },
   'International wires': {
@@ -51,14 +59,16 @@ const patterns = {
     fields: [['Received from abroad', 'wire_in', money], ['Sent abroad', 'wire_out', money]],
     why: 'The business may import and export goods.',
     ask: 'Do the invoices match the trading partners and dates?',
+    unconfirmed: ['Business'],
     source: alert
   },
   'Cash withdrawn': {
-    slot: 'p4', title: 'Large cash withdrawals',
+    slot: 'p4', title: 'Unusual cash withdrawals',
     fields: [['Cash withdrawn', 'cash_out', money], ['Share of money received', 'cash_out_share', whole]],
-    why: 'Wages, tips or a large purchase could be paid in cash.',
-    ask: 'What was the cash for, and did anyone press the client to withdraw it?',
-    source: bulletin
+    why: 'A savings circle, shared household costs, or wages and tips paid in cash.',
+    ask: 'Who was the cash for, and whose money came in? Did anyone press the client to pay?',
+    extra: row => row.cash_out_n ? `Taken out in ${count(row.cash_out_n)} withdrawals. The largest was ${money(row.cash_out_max)}.` : null,
+    source: fraud, more: [romance, bulletin]
   }
 };
 const several = {slot: 'p5', title: 'More than one pattern'};
@@ -133,22 +143,42 @@ const products = {cash_in: 'Cash deposited', cash_out: 'Cash withdrawn', emt_in:
   wintl_in: 'Received from abroad', wintl_out: 'Sent abroad', card_in: 'Card payments received', card_out: 'Card payments made',
   cheque_in: 'Cheques deposited', cheque_out: 'Cheques written', payroll_in: 'Pay received', other_in: 'Other money in', other_out: 'Other money out',
   wdom_in: 'Wires received in Canada', wdom_out: 'Wires sent in Canada', eft_in: 'Electronic transfers received'};
-const verdicts = {confirmed: 'Passed', 'source only': 'Kept on its source alone', 'not adopted': 'Not added', 'cannot test': 'Too rare to test', 'does not apply': '–'};
+const verdicts = {confirmed: 'Passed', 'source only': 'Kept on its source alone', 'not adopted': 'Not added', 'backed, not added': 'Backed, adds no one new', 'cannot test': 'Too rare to test', 'does not apply': '–'};
 
 // The whole bank: where the flagged clients are, which money they move, one outside trend, and the test for new patterns.
-function bank(p) {
+function bank(p, pick) {
   const share = Math.round(p.base * 100) + '%';
-  const top = Math.ceil(Math.max(...p.places.map(x => Math.max(x.high, x.flagged) / x.clients * 1000)) / 20) * 20;
-  const outside = p.places.filter(x => x.flagged < x.low || x.flagged > x.high).length;
-  el('wherehead').textContent = outside ? `${outside} of ${p.places.length} regions stand out` : 'No province stands out';
-  el('where').replaceChildren(
-    h('div', {class: 'keys'}, h('span', null, h('i', {class: 'dotkey'}), 'Flagged per 1,000 clients'), h('span', null, h('i', {class: 'bandkey'}), 'What chance alone gives')),
-    ...p.places.map(x => { const rate = x.flagged / x.clients * 1000, at = v => v / x.clients * 1000 / top * 100 + '%';
-      return h('div', {class: 'measure', title: `${x.name}: ${x.flagged} of ${count(x.clients)} clients flagged; chance alone gives ${x.low} to ${x.high}`},
-        h('span', {text: x.name}),
-        h('div', {class: 'track', 'aria-hidden': 'true'},
-          h('i', {class: 'band', css: {left: at(x.low), width: `calc(${at(x.high)} - ${at(x.low)})`}}), h('i', {class: 'dot', css: {left: at(x.flagged)}})),
-        h('b', {text: Math.round(rate)})); }));
+  // Where the flagged clients are: by province, and, when the build gives them, by business sector and by the year the client joined.
+  // Each group is set against the range chance alone gives; the heading follows the shuffle test, not the count of dots outside a band.
+  const cuts = [{key: 'place', label: 'Province', one: 'province', many: 'provinces', groups: p.places, ...p.place_test}, ...(p.cuts || [])]
+    .map(c => ({...c, pick: pick && pick(c.key)}));
+  const two = v => v < 0.01 ? 'under 0.01' : v.toFixed(2);
+  const where = cut => {
+    const g = cut.groups, top = Math.ceil(Math.max(...g.map(x => Math.max(x.high, x.flagged) / x.clients * 1000)) / 20) * 20;
+    const outside = g.filter(x => x.flagged < x.low || x.flagged > x.high).length, byChance = Math.max(1, Math.round(g.length * 0.05));
+    const tested = cut.trend_p != null || cut.single_p != null;
+    el('wherehead').textContent = cut.trend_p != null ? (cut.trend_p < 0.05 ? `The flag rate moves with the ${cut.one}` : `No trend by ${cut.one}`)
+      : cut.uneven_p != null && cut.uneven_p < 0.05 ? `Flags are uneven across ${cut.many}`
+      : tested ? (cut.single_p < 0.05 ? `One ${cut.one} stands out` : `No ${cut.one} stands out`)
+      : outside ? `${outside} of ${g.length} regions stand out` : 'No province stands out';
+    const note = cut.trend_p != null ? `Flag rate against the year: shuffle test, p ${two(cut.trend_p)}.`
+      : cut.uneven_p != null && cut.uneven_p < 0.05 ? `Uneven as a whole (shuffle test, p ${two(cut.uneven_p)}). The furthest ${cut.one} alone: p ${two(cut.single_p)}.`
+      : tested ? `Shuffle test for the furthest ${cut.one}: p ${two(cut.single_p)}.` : '';
+    el('where').replaceChildren(...[
+      cuts.length > 1 && h('div', {class: 'chips', role: 'group', 'aria-label': 'Group the clients by'},
+        cuts.map(c => h('button', {type: 'button', 'aria-pressed': String(c === cut), onclick: () => where(c), text: c.label}))),
+      h('div', {class: 'keys'}, h('span', null, h('i', {class: 'dotkey'}), 'Flagged per 1,000 clients'), h('span', null, h('i', {class: 'bandkey'}), 'What chance alone gives')),
+      cut.pick && h('p', {class: 'hint', text: `Select a ${cut.one} to see its picks.`}),
+      h('div', {class: g.length > 14 ? 'tight' : null}, g.map(x => { const rate = x.flagged / x.clients * 1000, at = v => v / x.clients * 1000 / top * 100 + '%';
+        return h(cut.pick ? 'button' : 'div', {class: 'measure', type: cut.pick && 'button', onclick: cut.pick && (() => cut.pick(x.name)),
+          title: `${x.name}: ${x.flagged} of ${count(x.clients)} clients flagged; chance alone gives ${x.low} to ${x.high}` + (cut.pick ? '. Select to see the picks here.' : '')},
+          h('span', {text: x.name}),
+          h('div', {class: 'track', 'aria-hidden': 'true'},
+            h('i', {class: 'band', css: {left: at(x.low), width: `calc(${at(x.high)} - ${at(x.low)})`}}), h('i', {class: 'dot', css: {left: at(x.flagged)}})),
+          h('b', {text: Math.round(rate)})); })),
+      (note || outside > 0) && h('small', {text: [note, outside && tested ? `${outside} of ${g.length} ${outside === 1 ? 'sits' : 'sit'} outside the range; about ${byChance} would by chance.` : ''].filter(Boolean).join(' ')})].filter(Boolean));
+  };
+  where(cuts[0]);
 
   const lead = [...p.products].sort((a, b) => b.share - a.share)[0];
   el('moneyhead').replaceChildren(h('span', {class: 'number', text: whole(lead.share)}),
@@ -168,6 +198,30 @@ function bank(p) {
   let width = el('trend').clientWidth;
   new ResizeObserver(() => { if (el('trend').clientWidth && el('trend').clientWidth !== width) { width = el('trend').clientWidth; trendChart(el('trend'), t.years, t.rate); } }).observe(el('trend'));
 
+  // Would the bank see risk rise? The count above a fixed line, the range chance gives, the alert line, and one drill.
+  el('risebox').hidden = !p.monitor;
+  if (p.monitor) {
+    const m = p.monitor, row = (label, x, title) => { const from = Math.min(x.low ?? Infinity, x.before ?? x.now) * 0.85, top = Math.max(x.alarm, x.after ?? x.now, x.high ?? 0) * 1.06, at = v => (v - from) / (top - from) * 100 + '%';
+      return h('div', {class: 'measure', title},
+        h('span', {text: label}),
+        h('div', {class: 'track', 'aria-hidden': 'true'},
+          x.low != null && h('i', {class: 'band', css: {left: at(x.low), width: `calc(${at(x.high)} - ${at(x.low)})`}}),
+          x.before != null && h('i', {class: 'dot was', css: {left: at(x.before)}}),
+          h('i', {class: 'tick', css: {left: at(x.alarm)}}), h('i', {class: 'dot' + ((x.after ?? x.now) > x.alarm ? ' over' : ''), css: {left: at(x.after ?? x.now)}})),
+        h('b', {text: x.after != null ? `${count(x.before)} to ${count(x.after)}` : count(x.now)})); };
+    el('risehead').textContent = `${m.count} alarms watch for a rise or a fall`;
+    el('rise').replaceChildren(
+      h('div', {class: 'keys'}, h('span', null, h('i', {class: 'dotkey'}), 'Clients above the line'), h('span', null, h('i', {class: 'bandkey'}), 'Normal range'), h('span', null, h('i', {class: 'tickkey'}), 'Alarm')),
+      row('People, today', m.people, `${m.people.now} people above the line; chance alone gives ${m.people.low} to ${m.people.high}; the alarm sounds above ${m.people.alarm}`),
+      row('Businesses, today', m.businesses, `${m.businesses.now} businesses above the line; chance alone gives ${m.businesses.low} to ${m.businesses.high}; the alarm sounds above ${m.businesses.alarm}`),
+      m.drill && h('h4', {text: `Drill: ${m.drill.wave} invented cases in one province, before and after`}),
+      m.drill && row('That province', m.drill.place, `The province count goes from ${m.drill.place.before} to ${m.drill.place.after}; its alarm sounds above ${m.drill.place.alarm}`),
+      m.drill && row('The whole bank', m.drill.bank, `The whole-bank count goes from ${m.drill.bank.before} to ${m.drill.bank.after}; its alarm sounds above ${m.drill.bank.alarm}`),
+      m.drill && h('small', {text: m.drill.place.after > m.drill.place.alarm && m.drill.bank.after <= m.drill.bank.alarm
+        ? 'The province alarm sounds. The whole-bank alarm does not. That is why the bank should watch by place as well.'
+        : 'Each alarm sounds only when its count passes its own line.'}));
+  }
+
   el('gatebox').hidden = !p.gate;
   if (p.gate) {
     const tried = p.gate.filter(g => !g.listed), added = tried.filter(g => g.people === 'confirmed' || g.businesses === 'confirmed').length;
@@ -182,11 +236,22 @@ function bank(p) {
 export function display(data, source) {
   const rows = data.rows;
   const detailed = rows.length > 0 && 'med_cash_in' in rows[0];
-  const state = {n: 25, method: 'pattern', filter: null, chosen: [0, 0]};
+  const state = {n: 25, method: 'pattern', filter: null, place: null, chosen: [0, 0]};   // place: {key, name} of the group chosen in the whole-bank view
+  const groupOf = {place: region, sector: r => r.sector, year: r => String(r.joined)}, inWords = {place: n => `in ${n}`, sector: n => `in the sector ${n}`, year: n => `clients who joined in ${n}`};
   const calls = data.checks?.followup;
   const quarter = data.checks ? data.checks.doses.indexOf(0.25) : -1, tested = quarter >= 0;
 
   el('badge').textContent = source === 'team' ? 'December 2026 · Simulated data' : 'Example data';
+  // Act first: clients linked to a listed actor, then businesses whose story rests on their word alone. Counts only.
+  const act = data.actfirst;
+  el('actfirst').hidden = !act;
+  if (act) {
+    el('actfirsthead').textContent = `Act first: ${act.clients} clients linked to sanctioned networks`;
+    el('actfirstbody').replaceChildren(
+      ...act.networks.map(net => h('p', {class: 'peers'}, `${net.clients} ${net.clients === 1 ? 'client' : 'clients'} · ${net.name.replace(/^the /, '')} · ${net.by}`)),
+      h('p', {}, `${act.strong} strong, ${act.possible} possible. ${act.rejected} look-alikes rejected. None is among the picks below: their behaviour scores are not high.`
+        + (act.story ? ` Next: ${act.story.word} ${act.story.word === 1 ? 'business whose story rests on its' : 'businesses whose story rests on their'} word alone (${act.story.asked} asked, ${act.story.documents} showed documents).` : '')));
+  }
   el('foot').textContent = source === 'team'
     ? 'These data are simulated and do not reflect real customers, transactions or business activity.'
     : 'Example clients invented for this page. They are not the competition data.';
@@ -225,12 +290,16 @@ export function display(data, source) {
       return [
         h('h3', null, h('i', {class: 'swatch ' + pattern.slot}), pattern.title),
         pattern.fields.map(spec => measure(row, spec, Math.max(...list.map(r => r[spec[1]])))),
+        pattern.extra?.(row) ? [h('p', {class: 'peers shape', text: pattern.extra(row)})] : [],
         h('p', {class: 'peers', text: !detailed ? `Compared with ${peers}.`
           : weakest >= 1 ? `The highest of ${peers}.`
           : `Higher than ${percent(weakest)} of ${peers}.`}),
         h('dl', {class: 'review'},
           h('dt', {text: 'Could be innocent'}), h('dd', {text: pattern.why}),
-          h('dt', {text: 'What to ask'}), h('dd', {text: pattern.ask}))
+          h('dt', {text: 'What to ask'}), h('dd', {text: pattern.ask}),
+          h('dt', {text: 'Evidence'}), h('dd', {text: (pattern.unconfirmed || []).includes(kind.key)
+            ? 'Unconfirmed. This pattern rests on its public source alone.' : 'Backed by calls staff had already made.'}),
+          h('dt', {text: 'Public source'}), h('dd', null, [pattern.source, ...(pattern.more || [])].map((s, i) => [i ? '; ' : null, h('a', {href: s[1], rel: 'noopener', text: s[0]})])))
       ];
     });
     // One score: how far the client stands above similar clients on the weaker side of its strongest pattern.
@@ -238,7 +307,7 @@ export function display(data, source) {
       Math.min(...patterns[name].fields.map(([, field]) => row['p_' + field])))) * 100) : null;
     return [
       h('div', {class: 'who'}, h('strong', {text: `${kind.one} ${position + 1}`}),
-        score != null && h('span', {class: 'score', title: 'Both sides of the pattern are higher than this share of similar clients'}, 'Risk score ', h('b', {text: score}), ' of 100')),
+        score != null && h('span', {class: 'score', title: 'Every measure of the pattern is higher than this share of similar clients'}, 'Risk score ', h('b', {text: score}), ' of 100')),
       blocks
     ];
   }
@@ -253,7 +322,8 @@ export function display(data, source) {
     const mix = [...Object.entries(patterns).map(([name, p]) => ({name, label: p.title, slot: p.slot, value: tally(name)})),
                  {name: 'several', label: several.title, slot: several.slot, value: tally('several')}].filter(part => part.value);
     if (!mix.some(part => part.name === state.filter)) state.filter = null;
-    const match = r => !state.filter || group(r) === state.filter;
+    const match = r => (!state.filter || group(r) === state.filter) && (!state.place || groupOf[state.place.key](r) === state.place.name);
+    const narrowed = picks.filter(match).length;
 
     el('mix').replaceChildren(bar(mix, total), h('div', {class: 'chips', role: 'group', 'aria-label': 'Show one pattern'},
       mix.map(part => h('button', {type: 'button', 'aria-pressed': String(state.filter === part.name),
@@ -293,7 +363,10 @@ export function display(data, source) {
       choose(keep);
       return {panel, choose, list};
     });
-    el('panels').replaceChildren(...panels.map(p => p.panel));
+    el('panels').replaceChildren(
+      ...(state.place ? [h('p', {class: 'narrow', role: 'status'}, narrowed ? `${narrowed} of the ${total} picks are ${inWords[state.place.key](state.place.name)}. ` : `None of the ${total} picks shown are ${inWords[state.place.key](state.place.name)}: the flagged clients of that group sit further down the list. `,
+        h('button', {type: 'button', onclick: () => { state.place = null; draw(); }, text: 'Show all picks'}))] : []),
+      ...panels.map(p => p.panel));
 
     const order = panels.flatMap((p, g) => p.list.map((row, i) => ({g, i, row}))).filter(x => match(x.row));
     el('next').disabled = order.length === 0;
@@ -357,7 +430,7 @@ export function display(data, source) {
       const of = value => `${Math.round(value)} of ${total}`;
       el('proofhead').replaceChildren(h('span', {class: 'number', text: f[method]}),
         ` of our ${total} picks had already been called by bank staff about their payments`);
-      lines(el('followup'), [['Our picks', f[method]], ['Biggest accounts', f.value], ['Random picks', f.luck]], total, of);
+      lines(el('followup'), [['Our picks', f[method]], ...(f.v1 == null ? [] : [['First version, three patterns', f.v1]]), ['Biggest accounts', f.value], ['Random picks', f.luck]], total, of);
 
     }
 
@@ -398,7 +471,13 @@ export function display(data, source) {
   }));
   el('cardbox').hidden = !alone;
   el('bank').hidden = !data.portfolio;
-  if (data.portfolio) bank(data.portfolio);
+  // Drill-down: choosing a province, a business sector or a joining year in the whole-bank view narrows the picks above to that group.
+  // A view can be chosen from only when the display rows carry its field.
+  const field = {place: 'province', sector: 'sector', year: 'joined'};
+  if (data.portfolio) bank(data.portfolio, key => field[key] in (rows[0] || {}) && (name => {
+    state.place = state.place?.key === key && state.place.name === name ? null : {key, name}; draw();
+    el('cases').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  }));
   el('more').hidden = !tested;
   draw();
   let width = el('planted').clientWidth;

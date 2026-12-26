@@ -55,6 +55,7 @@ const fields = ['cash_in','emt_in','emt_out','emt_in_n','emt_out_n','wire_in','w
 const number = s => Number(s.replaceAll(',', ''));
 function totals(text) {
   const out = Object.fromEntries(fields.map(k => [k, 0]));
+  const shown = {cash_out_n: 0, cash_out_max: 0};   // shown on the card only; never ranked
   let channel = '', cents = 0, count = 0;
   for (const raw of text.split('\n')) {
     const line = raw.trim();
@@ -63,19 +64,20 @@ function totals(text) {
       channel = line.slice(0,-1).toLowerCase();
       continue;
     }
-    const match = line.match(/^\(([CD])\) Total: ([\d.,]+), Max: [\d.,]+, Min: [\d.,]+, Count: ([\d,]+)/);
+    const match = line.match(/^\(([CD])\) Total: ([\d.,]+), Max: ([\d.,]+), Min: [\d.,]+, Count: ([\d,]+)/);
     if (!match) throw Error('Unexpected summary format. Use the original December ZIP.');
-    const incoming = match[1] === 'C', amount = number(match[2]), n = number(match[3]);
+    const incoming = match[1] === 'C', amount = number(match[2]), n = number(match[4]);
     if (incoming) { cents += Math.round(amount * 100); count += n; }
     const direction = incoming ? 'in' : 'out';
     if (channel === 'cash') out[incoming ? 'cash_in' : 'cash_out'] += amount;
+    if (channel === 'cash' && !incoming) { shown.cash_out_n += n; shown.cash_out_max = Math.max(shown.cash_out_max, number(match[3])); }
     if (channel === 'emt') {
       out['emt_'+direction] += amount;
       out['emt_'+direction+'_n'] += n;
     }
     if (channel === 'wire - international') out['wire_'+direction] += amount;
   }
-  return {...out, credits: cents/100, credit_count: count};
+  return {...out, ...shown, credits: cents/100, credit_count: count};
 }
 
 // Match MySQL PERCENT_RANK, including the lowest rank for a tie.
@@ -177,7 +179,7 @@ export async function readClients(buffer, {verify = true} = {}) {
   const clients = new Map();
   for (const [kind,file,key] of [['Individual','kyc_individual.csv','annual_income_cad'],
                                  ['Business','kyc_smallbusiness.csv','annual_sales_cad']]) {
-    for (const row of records(files[file])) clients.set(row.client_id, {kind, profile:Number(row[key])});
+    for (const row of records(files[file])) clients.set(row.client_id, {kind, profile:Number(row[key]), province:row.province ?? ''});
   }
   for (const row of records(files['transaction_summary.csv'])) {
     Object.assign(clients.get(row.client_id), totals(row.transaction_summary));
@@ -207,7 +209,7 @@ export function snapshot(rows) {
   const pooled = [...rows].sort((a,b) => b.credits-a.credits).slice(0,50);
   const businessCount = pooled.filter(r => r.kind === 'Business').length;
   const keep = [...fields, ...fields.map(f => 'p_'+f), ...fields.map(f => 'med_'+f),
-                'kind','credits','credit_count','comparison_n','rule','balanced_rule',
+                'kind','province','cash_out_n','cash_out_max','credits','credit_count','comparison_n','rule','balanced_rule',
                 'value_rank','count_rank','pattern_rank','balanced_rank','broad_rank','no_cash_rank','no_wires_rank','no_out_rank','v1_rank'];
   const selected = rows.filter(r => Math.min(r.pattern_rank,r.balanced_rank) <= 50);
   return {version:3, businessCount, rows:selected.map(r => Object.fromEntries(keep.map(k => [k,r[k]])))};

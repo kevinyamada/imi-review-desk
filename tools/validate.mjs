@@ -269,7 +269,7 @@ export const fingerprint = async rows => {
   return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 };
 
-function report(result, label) {
+export function report(result, label) {
   const table = (head, body) => `| ${head.join(' | ')} |\n|${head.map(() => '---').join('|')}|\n` + body.map(r => `| ${r.join(' | ')} |`).join('\n') + '\n';
   const d = result.detection, pct = (x, of) => Math.round(x / of * 100) + '%';
   const names = {pattern: 'Against similar clients', balanced: 'Each pattern equally', value: 'By money received', count: 'By number of payments'};

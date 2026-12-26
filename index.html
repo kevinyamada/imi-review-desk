@@ -21,7 +21,9 @@
 <noscript><p>Enable JavaScript to open the dashboard.</p></noscript>
 <section id="dashboard" hidden>
 <h1 id="heading" tabindex="-1">Which clients should a bank check first?</h1>
-<p class="lead">Not the biggest accounts. The ones that move money in unusual ways.</p>
+<p class="lead">First, anyone linked to a sanctioned network. Then, not the biggest accounts: the ones where cash goes in and email transfers go out, or an unusual amount comes out as cash.</p>
+<section class="box" id="actfirst" hidden><h2 id="actfirsthead"></h2><div id="actfirstbody"></div>
+<small>A link is a name plus a birth date, a town or a company number. It is not proof: a trained person confirms the identity first.</small></section>
 <div class="controls">
 <fieldset id="budget"><legend>Checks</legend>
 <label><input type="radio" name="budget" value="10"><span>20</span></label>
@@ -30,7 +32,8 @@
 </fieldset>
 </div>
 <div class="pair" id="evidence">
-<section class="box" id="proof" hidden aria-live="polite"><h2 id="proofhead"></h2><div id="followup"></div></section>
+<section class="box" id="proof" hidden aria-live="polite"><h2 id="proofhead"></h2><div id="followup"></div>
+<small>One pattern, cash withdrawals, was added after we saw these calls, so the top line is an after-the-fact number.</small></section>
 <section class="box" id="test" hidden aria-live="polite"><h2 id="testhead"></h2><div id="caught"></div></section>
 </div>
 <section class="box"><h2>Why they were picked</h2><div id="mix"></div></section>
@@ -44,17 +47,21 @@
 </div>
 <section class="box"><h2 id="trendhead"></h2><div id="trend"></div>
 <small>Police reports per 100,000 people. <a href="https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=3510017701" rel="noreferrer">Statistics Canada, Table 35-10-0177-01</a>.</small></section>
+<section class="box" id="risebox" hidden><h2 id="risehead"></h2><div id="rise"></div>
+<small>The line is fixed at this extract’s level (about three months, to late September 2026), so the next extract’s count can rise or fall. The alert lines allow for this extract being one draw; with one extract they are not yet calibrated. The drill uses invented cases.</small></section>
 <details class="box" id="gatebox" hidden><summary id="gatehead"></summary>
-<p>A pattern passes when a rated public source names it and, on each half of the clients, staff had called its 25 strongest clients at least three times as often as luck, and it adds calls to the list.</p>
+<p>A pattern passes when a rated public source names it and, on each half of the clients, staff had called its 25 strongest clients at least three times as often as luck, and it adds calls to the list. A pattern that is backed but adds no one is kept as a second reason, not added.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Patterns tested"><table id="gate"></table></div></details>
 </section>
 <details class="box"><summary>All picks as a table</summary><div class="scroll" tabindex="0" role="region" aria-label="All picks"><table id="table"></table></div></details>
 <details class="box" id="how"><summary>How it works</summary>
 <ul class="plain">
+<li>“Act first” compares every name on file with public sanctions lists, allowing small changes: a dropped or replaced letter, a shortened word, a birth date a day off. A person needs the birth date as well, or the birth year and the town. A company needs the town. These clients go first whatever their number, because their accounts look ordinary.</li>
 <li>Each client is compared with similar clients: same type, similar income or sales.</li>
-<li>The four patterns come from FINTRAC’s <a href="https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng" rel="noreferrer">2026 bulletin on extortion</a> and <a href="https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng" rel="noreferrer">2018 alert on trade and money services businesses</a>.</li>
+<li>The first three patterns each match a sign in FINTRAC’s <a href="https://fintrac-canafe.canada.ca/intel/bulletins/csad-dsac-eng" rel="noreferrer">2026 bulletin on extortion</a> and <a href="https://fintrac-canafe.canada.ca/intel/operation/oai-ml-eng" rel="noreferrer">2018 alert on trade and money services businesses</a>. We matched them after writing the rule. The fourth, unusual cash withdrawals, was added after reading the staff calls. Its <a href="https://fintrac-canafe.canada.ca/intel/operation/covid-eng" rel="noreferrer">2020 bulletin on fraud</a> and <a href="https://fintrac-canafe.canada.ca/intel/operation/rf-eng" rel="noreferrer">2019 alert on romance fraud</a> describe large withdrawals by individuals, so they fit only in part.</li>
+<li>To drill down: choose a pattern under “Why they were picked”, or a province under “The whole bank”, and the picks narrow to it. Each card then gives the amounts against the typical similar client, an innocent explanation, the question to ask and the source.</li>
 <li>Staff calls come from the bank’s branch notes, which the list never reads. Only calls about payments count.</li>
-<li>A fixed rule chose the fourth pattern from <span id="ncand">all</span> candidates using half the clients. The other half tested it, both ways round. We wrote the rule after seeing all the data, so it is a strong check, not a blind one.</li>
+<li>A fixed rule chose the fourth pattern from <span id="ncand">all</span> candidates using half the clients. The other half tested it, both ways round. We wrote the rule after seeing all the data, so this is weaker evidence than the first list.</li>
 <li>A fake case adds one pattern to an ordinary account, sized at a quarter of its income or sales.</li>
 <li>A pick is a reason to look, not proof. The data hold no outcomes, so accuracy cannot be measured.</li>
 </ul>
@@ -68,7 +75,12 @@
 <thead><tr><th scope="col">Version</th><th scope="col">Change</th><th scope="col">Why</th></tr></thead>
 <tbody>
 <tr><th scope="row">December 20</th><td>Three patterns: cash in with email transfers out, email transfers both ways, international transfers both ways.</td><td>First list.</td></tr>
-<tr><th scope="row">December 22</th><td>Fourth pattern: large cash withdrawals. Small groups of similar clients joined with their neighbours.</td><td>Staff calls showed the first list missed the largest cash withdrawers. Because we had seen the calls, the pattern was chosen again on half the clients and tested on the other half.</td></tr>
+<tr><th scope="row">December 22</th><td>Fourth pattern: unusual cash withdrawals. Small groups of similar clients joined with their neighbours.</td><td>Staff calls showed the first list missed the largest cash withdrawers. Because we had seen the calls, the pattern was chosen again on half the clients and tested on the other half.</td></tr>
+<tr><th scope="row">December 24</th><td>Ranking unchanged. Each cash card now shows how many withdrawals were made and the largest one. A province in the whole-bank view narrows the picks.</td><td>No client makes one large cash withdrawal, so the number of withdrawals says little by itself. The card asks who the cash was for.</td></tr>
+<tr><th scope="row">December 24, later</th><td>Ranking unchanged. A fixed December line with alarms for the whole bank, each pattern and each province.</td><td>A score that only compares clients with each other can never show risk rising.</td></tr>
+<tr><th scope="row">December 24, night</th><td>Ranking unchanged. Each card says whether its pattern is backed by staff calls or unconfirmed. Each alarm compares a group with its own December count and can ring on a fall. The staff-call box also shows the first version.</td><td>A review found that some patterns rest on their source alone, and that the alarms measured level, not change.</td></tr>
+<tr><th scope="row">December 25</th><td>Ranking unchanged. A new “Act first” box: clients linked by a close name to a sanctioned network, then businesses whose explanation rests on their word alone.</td><td>Exact names found no link. Close names with a second fact found some, and behaviour does not find them.</td></tr>
+<tr><th scope="row">December 25, later</th><td>Ranking unchanged. The whole-bank box has three views: province, business sector and year joined. A click on a group narrows the picks.</td><td>A review asked for more than one way down from the whole bank. Each heading follows a shuffle test, not the number of dots outside a band.</td></tr>
 <tr><th scope="row">Tested, not adopted</th><td>Comparing each business with its own industry.</td><td>It did not raise the number of staff calls among the picks.</td></tr>
 </tbody></table></div></details>
 <footer id="foot"></footer></section></main></body></html>

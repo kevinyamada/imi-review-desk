@@ -140,6 +140,12 @@ details h3{margin:26px 0 10px;font-size:17px}
 .band{position:absolute;top:0;bottom:0;background:var(--line);opacity:.45;border-radius:4px}
 .dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 2px var(--surface)}
 .keys .dotkey{border-radius:50%;background:var(--green)}
+.dot.over{background:var(--ink)}
+.dot.was{background:var(--surface);border:2px solid var(--green);box-sizing:border-box;box-shadow:none}
+.keys .tickkey{width:2px;height:15px;border-radius:0;background:var(--ink);margin-right:9px}
+#rise .keys{margin:14px 0 4px}
+#rise .measure{grid-template-columns:minmax(150px,1.2fr) 1.6fr 96px}
+#rise h4{margin:18px 0 0}
 .keys .bandkey{width:22px;background:var(--line);opacity:.45}
 #where .keys{margin:14px 0 4px}
 #where .measure{grid-template-columns:minmax(150px,1.2fr) 1.6fr 40px}
@@ -187,3 +193,17 @@ thead th{position:sticky;top:0;background:var(--surface);color:var(--muted)}
   .review dd{margin-bottom:8px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Drill-down: a province row in the whole-bank view is a button that narrows the picks */
+#where button.measure{width:100%;background:none;border:0;border-radius:8px;padding:4px 6px;margin:6px -6px;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#where button.measure:hover,#where button.measure:focus-visible{background:var(--soft)}
+.narrow{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;font-weight:600}
+.narrow button{font-size:15px;padding:6px 12px;border-radius:99px}
+.peers.shape{font-weight:500}
+.hint{margin:4px 0 2px;font-size:14px;color:var(--muted,inherit);opacity:.8}
+
+#where .chips{margin:2px 0 6px;gap:8px}
+#where .tight .measure{margin:3px 0;font-size:14px}
+#where .tight .track{height:10px}
+#where .tight .dot{width:10px;height:10px;margin:-5px 0 0 -5px}
+#where>small{display:block;margin-top:10px;font-size:14px}
